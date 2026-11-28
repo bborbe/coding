@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- docs: `go-react-web-ui-guide.md`'s changelog gains the vanilla-JS board migration's lessons (a `WriteTimeout` truncating SSE mid-response and the `SetWriteDeadline(time.Time{})` fix, the existing e2e suite as the parity oracle, the single embed-seam cutover, sort-before-distribute, wake-up-only SSE frames), the existing entry's heading and citation are generalised to mechanism terms, and the Playwright `webServer.url` now waits on a `/readiness` route (503 until the store opens) that the sample service registers, instead of the liveness `/healthz`.
+
 ## v0.66.3
 
 - docs: `go-react-web-ui-guide.md` gains a `## Changelog` section with the lessons from moving the attention-controller board onto this stack (bborbe/attention-controller#356): mount `/assets/` beside an exact `/` route, serve derived per-row view data from the server's row builder, inject the deploy-gate build footer via a marker element, treat the old e2e suite as the DOM contract, wait out client-render load races, seed after `/readiness`, compare e2e against a recorded master baseline, and shrink SSE frames to `{type, id}`.

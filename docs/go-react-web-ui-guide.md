@@ -179,7 +179,14 @@ func main() {
 	}
 
 	router := mux.NewRouter()
+	// Liveness: 200 as soon as the process is up — never a readiness signal.
 	router.Path("/healthz").HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusOK)
+	})
+	// Readiness: 503 until the store is open, 200 after. A test harness waits
+	// on this before seeding; /healthz would let it seed too early. The mock
+	// source above is ready immediately — a real store gates this on its open.
+	router.Path("/readiness").HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusOK)
 	})
 	router.Path("/api/orders").Methods(http.MethodGet).Handler(handler.NewOrdersHandler(source))
@@ -563,12 +570,14 @@ export default defineConfig({
   use: { baseURL: "http://127.0.0.1:19091" },
   webServer: {
     command: "cd .. && go run . -listen 127.0.0.1:19091",
-    url: "http://127.0.0.1:19091/healthz",
+    url: "http://127.0.0.1:19091/readiness",
     reuseExistingServer: false,
     timeout: 120_000,
   },
 });
 ```
+
+`webServer.url` must point at a readiness endpoint, not the liveness probe: the liveness endpoint answers 200 as soon as the process is up, while the store may still be opening, so a harness that seeds in that window gets a 503. A service whose store opens asynchronously serves `/readiness` (503 until ready, 200 after), and the harness waits on that.
 
 A Playwright smoke test asserts the page against the API payload and fails on any console error:
 
@@ -687,9 +696,9 @@ This guide records the stack. It does not decide which existing service adopts i
 
 ## Changelog
 
-### 2026-11-28 — attention-controller migration
+### 2026-11-28 — a server-rendered Go board migration
 
-Migrating a server-rendered Go page onto this stack (bborbe/attention-controller#356) surfaced these. Each is a rule for the next migration.
+Migrating a server-rendered Go page onto this stack surfaced these. Each is a rule for the next migration.
 
 - **Mount the asset prefix, not just the root.** Mounting the page with `router.Path("/")` keeps the catch-all from shadowing the JSON routes, but the hashed Vite bundle under `/assets/` then never matches and the page renders an empty `#root`. Also mount `PathPrefix("/assets/")` — or register the catch-all last, as § The Go side: embed and serve does.
 - **Put derived per-row view data in the API.** A server-rendered page computes values the item schema does not carry — jump target, navigation links, delivery timeline, risk. Return `Item + view` from the server's own row builder (e.g. `BoardItem { Item; Board BoardView }`, tygo `extends`) rather than re-deriving them in TypeScript; one builder keeps the two from drifting.
@@ -699,3 +708,13 @@ Migrating a server-rendered Go page onto this stack (bborbe/attention-controller
 - **Seed only after `/readiness`, not `/healthz`.** In a test harness `/healthz` can answer 200 while the store is still opening.
 - **Record a baseline before demanding a green e2e.** The old suite failed 23 of 66 on master for a harness reason; a migration criterion compares branch failures against that recorded baseline ("no spec fails on the branch that passes on master"), never a bare exit 0.
 - **SSE frames can shrink to `{type, id}`.** Once the client re-fetches on each event, the frame carries only the trigger. Diff on the serialised view entry server-side so an upsert fires only on a real change (§ Live updates with Server-Sent Events).
+
+### 2026-11-28 — a vanilla-JS board migration
+
+Migrating a board that served a string-built vanilla-JS page (a WebSocket, a poll) onto this stack surfaced these. Each is a rule for the next migration.
+
+- **A server write timeout truncates SSE mid-response.** `http.Server.WriteTimeout` is an absolute per-request deadline, not an idle timeout: a stream that outlives a 30 s setting is truncated mid-response with `ERR_INCOMPLETE_CHUNKED_ENCODING`, which looks like a proxy bug. The stream handler must clear its own deadline before the first emit — `http.NewResponseController(resp).SetWriteDeadline(time.Time{})`.
+- **The existing end-to-end suite is the parity oracle, not a thing to re-target.** Reproduce the old DOM contract verbatim — every class hook, `data-*` attribute and always-mounted element — so the untouched suite stays green through the cutover; a renamed class turns the oracle into a rewrite. Adapt only the specs that measured a mechanism the migration deliberately removed (a poll tick, a computed font size), and rewrite those to prove the new mechanism rather than deleting them.
+- **The cutover is one seam.** The static-file handler's filesystem is the single switch: return the embedded `frontend/dist` from it and the old tree stops being served. Keep it one line so the embed swap is a swap, not a hunt.
+- **Sort before you distribute.** Re-sorting a column after cards are distributed into it destroys the bucket order; sort each group first, then distribute.
+- **A wake-up-only event frame keeps one client path.** Send an event with no payload and let every event re-read the active view, so there is no per-frame echo suppression to get wrong.

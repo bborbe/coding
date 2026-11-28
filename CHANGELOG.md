@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.66.4
 
 - docs: `go-react-web-ui-guide.md`'s changelog gains the vanilla-JS board migration's lessons (a `WriteTimeout` truncating SSE mid-response and the `SetWriteDeadline(time.Time{})` fix, the existing e2e suite as the parity oracle, the single embed-seam cutover, sort-before-distribute, wake-up-only SSE frames), the existing entry's heading and citation are generalised to mechanism terms, and the Playwright `webServer.url` now waits on a `/readiness` route (503 until the store opens) that the sample service registers, instead of the liveness `/healthz`.
 

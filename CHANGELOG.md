@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.66.3
 
 - docs: `go-react-web-ui-guide.md` gains a `## Changelog` section with the lessons from moving the attention-controller board onto this stack (bborbe/attention-controller#356): mount `/assets/` beside an exact `/` route, serve derived per-row view data from the server's row builder, inject the deploy-gate build footer via a marker element, treat the old e2e suite as the DOM contract, wait out client-render load races, seed after `/readiness`, compare e2e against a recorded master baseline, and shrink SSE frames to `{type, id}`.
 

@@ -338,7 +338,16 @@ fi
 # report. Asking the topmost heading is also the truer question: the releaser
 # cuts the section at the top of the file, so a section anywhere else is not one
 # it can cut.
-if [ "$top_heading" != "## Unreleased" ]; then
+# A repo that folds per-PR fragments has its unreleased work in `changelog.d/` until
+# the post-merge fold promotes it, so the absence of a topmost `## Unreleased` is the
+# pre-fold steady state, not a stall — the fold is the producer. Without this the
+# guard reports a stalled releaser on every fragment branch, which is a red that
+# means nothing and trains contributors to ignore the check.
+pending_fragments=""
+if [ -d changelog.d ]; then
+	pending_fragments=$(find changelog.d -maxdepth 1 -name '*.md' ! -name 'README.md' 2>/dev/null | head -1)
+fi
+if [ "$top_heading" != "## Unreleased" ] && [ -z "$pending_fragments" ]; then
 	unreleased=$(git diff --name-only "$TAG" HEAD 2>/dev/null | grep -vxF "$CHANGELOG" || true)
 	if [ -n "$unreleased" ]; then
 		stalled=1

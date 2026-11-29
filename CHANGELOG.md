@@ -10,7 +10,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
-- feat: **the changelog rule accepts a per-PR fragment as the entry.** A repo that folds `changelog.d/<slug>.md` files into `## Unreleased` post-merge has no PR editing `CHANGELOG.md`, so `changelog/unreleased-entry-required` flagged every PR in it and nothing could merge. The rule now passes when the diff adds a `changelog.d/*.md` file (matched on the normalised absolute path, `*/changelog.d/*.md`), and the finding names both options. `docs/changelog-guide.md` gains § Per-PR Changelog Fragments — format, filename-sort order, post-merge fold, and the accepted deferral race. Change set: `scripts/rule-checks.sh`, `docs/changelog-guide.md`, `CHANGELOG.md`.
+- feat: **the changelog rule accepts a per-PR fragment as the entry.** A repo that folds `changelog.d/<slug>.md` files into `## Unreleased` post-merge has no PR editing `CHANGELOG.md`, so `changelog/unreleased-entry-required` flagged every PR in it and nothing could merge. The rule now passes when the diff touches a `changelog.d/<slug>.md` file that exists and holds at least one conventionally prefixed `- ` bullet (`changelog.d/README.md` never counts — the path alone is not an entry), and the finding names both options. Regression coverage lives in `scripts/tests/test-rule-checks-argv.sh` (real fragment passes; README-only, empty fragment and no fragment all still flag). `docs/changelog-guide.md` gains § Per-PR Changelog Fragments — format, filename-sort order, post-merge fold, and the accepted deferral race. Change set: `scripts/rule-checks.sh`, `docs/changelog-guide.md`, `CHANGELOG.md`.
 
 ## v0.66.4
 

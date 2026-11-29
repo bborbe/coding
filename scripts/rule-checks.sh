@@ -298,10 +298,20 @@ check_changelog_unreleased_entry_required() {
   # CHANGED_FILES holds absolute paths (normalised above), so the pattern needs the
   # leading `*` — a bare `changelog.d/*.md` would never match and the arm would be
   # silently dead, which is the failure mode this rule exists to catch elsewhere.
+  # The PATH alone is not the entry: `changelog.d/README.md` documents the convention
+  # and a fragment can be modified without carrying anything, so the file must exist
+  # and hold at least one conventionally prefixed bullet. Matching on the path only
+  # let a README edit satisfy the rule with no entry at all.
   for f in "${CHANGED_FILES[@]}"; do
     case "$f" in
-      */changelog.d/*.md) return 0 ;;
+      */changelog.d/*.md) ;;
+      *) continue ;;
     esac
+    case "${f##*/}" in README.md) continue ;; esac
+    [ -f "$f" ] || continue
+    if grep -qE '^- (feat|fix|refactor|test|docs|chore|perf):' "$f" 2>/dev/null; then
+      return 0
+    fi
   done
 
   # Does the PR-HEAD CHANGELOG have a non-empty `## Unreleased` section?

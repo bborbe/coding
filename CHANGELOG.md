@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **the changelog rule accepts a per-PR fragment as the entry.** A repo that folds `changelog.d/<slug>.md` files into `## Unreleased` post-merge has no PR editing `CHANGELOG.md`, so `changelog/unreleased-entry-required` flagged every PR in it and nothing could merge. The rule now passes when the diff adds a `changelog.d/*.md` file (matched on the normalised absolute path, `*/changelog.d/*.md`), and the finding names both options. `docs/changelog-guide.md` gains § Per-PR Changelog Fragments — format, filename-sort order, post-merge fold, and the accepted deferral race. Change set: `scripts/rule-checks.sh`, `docs/changelog-guide.md`, `CHANGELOG.md`.
+
 ## v0.66.4
 
 - docs: `go-react-web-ui-guide.md`'s changelog gains the vanilla-JS board migration's lessons (a `WriteTimeout` truncating SSE mid-response and the `SetWriteDeadline(time.Time{})` fix, the existing e2e suite as the parity oracle, the single embed-seam cutover, sort-before-distribute, wake-up-only SSE frames), the existing entry's heading and citation are generalised to mechanism terms, and the Playwright `webServer.url` now waits on a `/readiness` route (503 until the store opens) that the sample service registers, instead of the liveness `/healthz`.

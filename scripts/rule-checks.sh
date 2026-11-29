@@ -266,8 +266,10 @@ check_changelog_preamble_frozen() {
 # ---------------------------------------------------------------------------
 # RULE: changelog/unreleased-entry-required (SHOULD)
 # Deterministic state-check: a source-changing PR in a repo that HAS a
-# CHANGELOG.md must leave a `- ` bullet under `## Unreleased` (else the
-# autoRelease agent has nothing to promote post-merge). Diff-scoped only.
+# CHANGELOG.md must leave an entry for the autoRelease agent to promote
+# post-merge. An entry is EITHER a `- ` bullet under `## Unreleased` OR a new
+# `changelog.d/<slug>.md` fragment that the repo's post-merge fold promotes into
+# `## Unreleased`. Diff-scoped only.
 # ---------------------------------------------------------------------------
 check_changelog_unreleased_entry_required() {
   # Diff-scoped only — needs the PR's changed-file set to attribute the change.
@@ -287,6 +289,20 @@ check_changelog_unreleased_entry_required() {
     esac
   done
   [ "$shippable" -eq 1 ] || return 0
+
+  # A per-PR changelog fragment IS the entry. A repo that adopts fragments has each PR
+  # add `changelog.d/<slug>.md` and leave CHANGELOG.md untouched; a post-merge fold
+  # promotes the fragment into `## Unreleased`, so the release agent still has
+  # something to cut. Without this arm the rule flags every PR in such a repo and
+  # nothing can merge.
+  # CHANGED_FILES holds absolute paths (normalised above), so the pattern needs the
+  # leading `*` — a bare `changelog.d/*.md` would never match and the arm would be
+  # silently dead, which is the failure mode this rule exists to catch elsewhere.
+  for f in "${CHANGED_FILES[@]}"; do
+    case "$f" in
+      */changelog.d/*.md) return 0 ;;
+    esac
+  done
 
   # Does the PR-HEAD CHANGELOG have a non-empty `## Unreleased` section?
   # Scan from the `## Unreleased` heading to the next `## ` heading for a
@@ -310,8 +326,8 @@ check_changelog_unreleased_entry_required() {
     "SHOULD" \
     "$cl" \
     "${uline:-1}" 0 \
-    "(no ## Unreleased bullet)" \
-    "PR changes source but CHANGELOG.md has no '## Unreleased' bullet. In an autoRelease repo the release agent promotes '## Unreleased' post-merge; with none, no version ships. Add a conventional-prefixed bullet under '## Unreleased'. See docs/changelog-guide.md."
+    "(no changelog entry)" \
+    "PR changes source but adds neither a '## Unreleased' bullet nor a changelog.d/<slug>.md fragment. In an autoRelease repo the release agent promotes '## Unreleased' post-merge; with no entry, no version ships. Add a conventional-prefixed bullet under '## Unreleased', or a fragment if the repo folds them. See docs/changelog-guide.md."
 }
 
 # ---------------------------------------------------------------------------

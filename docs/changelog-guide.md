@@ -119,8 +119,8 @@ dark-factory reads these prefixes to determine the version bump automatically. A
 ### RULE changelog/unreleased-entry-required (SHOULD)
 
 **Owner**: agent-auditor
-**Applies when**: the repo root contains a `CHANGELOG.md`, the PR changes at least one non-vendored file, and the PR-HEAD `CHANGELOG.md` has no `-` bullet under its `## Unreleased` heading (the section is absent or empty).
-**Enforcement**: script (`scripts/rule-checks.sh`) — diff-scoped only; when ≥1 non-vendored file changed and `CHANGELOG.md` exists at the repo root, scan the `## Unreleased` section of the PR-HEAD `CHANGELOG.md` for a `-`/`*` bullet and flag when none is present. Deterministic state-check — does not depend on the review model executing a judgment step (so it fires reliably even on a weak review model). Trade-offs: no trivial-diff waiver (a comment/whitespace-only change still needs a bullet), and a `## Unreleased` already populated by an earlier unreleased merge suppresses the flag.
+**Applies when**: the repo root contains a `CHANGELOG.md`, the PR changes at least one non-vendored file, and the PR adds **neither** a `-` bullet under `## Unreleased` **nor** a `changelog.d/<slug>.md` fragment.
+**Enforcement**: script (`scripts/rule-checks.sh`) — diff-scoped only; when ≥1 non-vendored file changed and `CHANGELOG.md` exists at the repo root, pass if the diff adds a `changelog.d/*.md` file, else scan the `## Unreleased` section of the PR-HEAD `CHANGELOG.md` for a `-`/`*` bullet and flag when none is present. Deterministic state-check — does not depend on the review model executing a judgment step (so it fires reliably even on a weak review model). Trade-offs: no trivial-diff waiver (a comment/whitespace-only change still needs an entry), and a `## Unreleased` already populated by an earlier unreleased merge suppresses the flag.
 **Why**: In an `autoRelease: true` repo the release agent renames `## Unreleased` → `## vX.Y.Z` after merge. A PR merged with an empty `## Unreleased` makes the release agent no-op — the change reaches `master` but never ships to consumers. Requiring one bullet per source-changing PR is the forcing function that keeps every merge releasable. Gate on `CHANGELOG.md` presence alone, not `autoRelease` — manual-release repos also need the section current for the human releaser.
 
 #### Bad
@@ -139,10 +139,41 @@ dark-factory reads these prefixes to determine the version bump automatically. A
 - feat: Add Foo.Bar to expose the widget count on the status endpoint
 ```
 
+#### Good — fragment repos
+
+```markdown
+# PR adds changelog.d/feat-foo-bar.md and leaves CHANGELOG.md untouched.
+# The repo's post-merge fold promotes the fragment into ## Unreleased.
+- feat: Add Foo.Bar to expose the widget count on the status endpoint
+```
+
 **Rules:**
-- Every PR that changes a non-vendored file in a repo with a `CHANGELOG.md` adds at least one `## Unreleased` bullet (with a conventional prefix per the rule above).
+- Every PR that changes a non-vendored file in a repo with a `CHANGELOG.md` adds one entry — a `## Unreleased` bullet (with a conventional prefix per the rule above), or, in a repo that folds fragments, a `changelog.d/<slug>.md` file carrying that bullet.
 - Deterministic state-check — the check reads the PR-HEAD `## Unreleased` section, not the diff, so it needs no base-branch resolution and fires regardless of the review model. It intentionally has **no** trivial-diff waiver.
 - Not a version-string bump — the entry is a bullet under `## Unreleased`, never a manifest edit (see § Version Alignment Is Release-Time).
+
+## Per-PR Changelog Fragments
+
+A repo may replace the shared `## Unreleased` block with per-PR files under
+`changelog.d/`. Every PR adds one `changelog.d/<slug>.md` and touches nothing in
+`CHANGELOG.md`, so two PRs that both carry an entry touch different files and cannot
+conflict — the collision the shared block caused on every merge and again on every
+release.
+
+- **The fragment holds the bullet(s)** the release notes should carry, conventionally
+  prefixed. Prose above the bullet is allowed and is not copied into `CHANGELOG.md`.
+- **Assembly order is filename sort** (C locale). When order matters, prefix the names
+  `0001-`, `0002-`. mtime is deliberately not used: git does not preserve it, so the
+  order would differ between a fresh clone and the machine that wrote the file.
+- **The fold runs post-merge**, on the push to master, and concatenates the pending
+  fragments into `## Unreleased`; the release cut then promotes `## Unreleased` exactly
+  as before. A release poll landing between the merge and the fold commit defers that
+  entry to the next release — it is never lost.
+- **The rule accepts a fragment as the entry** (see above), so a fragment repo's PRs are
+  not flagged for lacking an `## Unreleased` bullet.
+
+Reference implementation: `bborbe/claude-supervisor` (`scripts/changelog-fold.py`,
+`changelog.d/README.md`).
 
 ## Entry Style
 
@@ -173,7 +204,7 @@ dark-factory reads these prefixes to determine the version bump automatically. A
 
 ## Merge Conflicts in Unreleased
 
-Multiple feature branches writing to `## Unreleased` will conflict. Resolution: keep both bullet lists, remove conflict markers.
+Multiple feature branches writing to `## Unreleased` will conflict. Resolution: keep both bullet lists, remove conflict markers. A repo on § Per-PR Changelog Fragments does not have this problem — its PRs never touch `CHANGELOG.md`.
 
 ```markdown
 ## Unreleased

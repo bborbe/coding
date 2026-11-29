@@ -189,5 +189,33 @@ expect_eq "error detail not passed via --arg: count is 0" 0 "${err_arg_hits:-0}"
 err_entry_hits=$(grep -cE -- '--argjson e "\$(entry|err)"' "$RUNNER" 2>/dev/null || true)
 expect_eq "error entry not passed via --argjson: count is 0" 0 "${err_entry_hits:-0}"
 
+# --- case G: the fragment arm needs a real entry, not just a changelog.d path ---
+# Regression for the pr-reviewer finding on bborbe/coding#198: matching on the path
+# alone let `changelog.d/README.md`, or an empty/modified fragment, satisfy
+# changelog/unreleased-entry-required with no entry for the release agent to promote.
+cl_case() { # <label> <want finding: yes|no> <changed file>...
+	local label="$1" want="$2"; shift 2
+	local d out got=no
+	d=$(mktemp -d "$TMP/cl.XXXXXX")
+	printf '# Changelog\n\n## v1.0.0\n\n- feat: shipped\n' >"$d/CHANGELOG.md"
+	mkdir -p "$d/changelog.d" "$d/src"
+	printf '# how to write a fragment\n' >"$d/changelog.d/README.md"
+	: >"$d/changelog.d/empty.md"
+	printf -- '- feat: a real entry\n' >"$d/changelog.d/feat-real.md"
+	printf 'x\n' >"$d/src/thing.go"
+	out=$(bash "$RULES" "$d" "$@" 2>/dev/null || true)
+	printf '%s' "$out" | grep -q '"changelog/unreleased-entry-required"' && got=yes
+	if [ "$got" = "$want" ]; then
+		ok "$label"
+	else
+		no "$label" "want finding=$want, got $got"
+	fi
+}
+
+cl_case "fragment rule: a real fragment satisfies it" no changelog.d/feat-real.md src/thing.go
+cl_case "fragment rule: README alone does not satisfy it" yes changelog.d/README.md src/thing.go
+cl_case "fragment rule: an empty fragment does not satisfy it" yes changelog.d/empty.md src/thing.go
+cl_case "fragment rule: no changelog.d file at all is flagged" yes src/thing.go
+
 printf '\n%d passed, %d failed, %d skipped\n' "$passed" "$failed" "$skipped"
 [ "$failed" -eq 0 ]

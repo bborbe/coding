@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **the fleet's cluster build script bundle now lives here.** `hack/build-cluster.sh`, `hack/cluster-alias.sh` and `hack/build-job.yaml` move out of the ~60 per-repo copies into this one repo, so a change to the build path is one PR here instead of one PR per consumer. Consumers fetch the three files at build time and record the fetched script's `sha256sum` in the build output, so a build can still be traced to the exact script revision that ran it. Task: 81f18fc5-f22f-45b5-8dd3-1d20675bed77
+
 ## v0.67.0
 
 - feat: **the changelog rule accepts a per-PR fragment as the entry.** A repo that folds `changelog.d/<slug>.md` files into `## Unreleased` post-merge has no PR editing `CHANGELOG.md`, so `changelog/unreleased-entry-required` flagged every PR in it and nothing could merge. The rule now passes when the diff touches a `changelog.d/<slug>.md` file that exists and holds at least one conventionally prefixed `- ` bullet (`changelog.d/README.md` never counts — the path alone is not an entry), and the finding names both options. Regression coverage lives in `scripts/tests/test-rule-checks-argv.sh` (real fragment passes; README-only, empty fragment and no fragment all still flag).

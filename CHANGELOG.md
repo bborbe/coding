@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.68.0
 
 - feat: **the fleet's cluster build script bundle now lives here.** `hack/build-cluster.sh`, `hack/cluster-alias.sh` and `hack/build-job.yaml` move out of the ~60 per-repo copies into this one repo, so a change to the build path is one PR here instead of one PR per consumer. Consumers fetch the three files at build time and record the fetched script's `sha256sum` in the build output, so a build can still be traced to the exact script revision that ran it. Task: 81f18fc5-f22f-45b5-8dd3-1d20675bed77
 

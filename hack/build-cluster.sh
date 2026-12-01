@@ -120,11 +120,18 @@ printf '%s' "${SOURCE_DATE_EPOCH}" | grep -qE '^[0-9]+$' ||
 	die "cannot resolve REF '${REF}' to a commit in the local repository; run git fetch and retry"
 
 IMAGE_SHORT="$(printf '%s' "${IMAGE}" | sed -e 's|.*/||' | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9.-]/-/g')"
-JOB_NAME="build-${IMAGE_SHORT}-$(printf '%s' "${TAG}" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9.-]/-/g')"
-# A DNS-1123 name must end alphanumeric, and the 63-char cut can land mid-tag on
-# a '-' or '.'. Strip those trailing characters after truncating, or the Job is
-# rejected as invalid for a long image name plus a long tag.
-JOB_NAME="$(printf '%s' "${JOB_NAME:0:63}" | sed -e 's/[-.]*$//')"
+TAG_SHORT="$(printf '%s' "${TAG}" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9.-]/-/g')"
+# The tag's tail carries the <branch>-<sha> that distinguishes two builds of the
+# same repo, so budget it against the room the image name leaves and keep the END.
+# A right-truncated tag drops exactly that tail, which lets two commits on one
+# branch collapse onto the same Job name — the collision this budget prevents.
+TAG_BUDGET=$(( 63 - 6 - ${#IMAGE_SHORT} - 1 ))
+if [ "${TAG_BUDGET}" -lt 8 ]; then TAG_BUDGET=8; fi
+if [ ${#TAG_SHORT} -gt "${TAG_BUDGET}" ]; then TAG_SHORT="${TAG_SHORT: -${TAG_BUDGET}}"; fi
+JOB_NAME="build-${IMAGE_SHORT}-${TAG_SHORT}"
+JOB_NAME="${JOB_NAME:0:63}"
+# Truncation can leave a trailing '.' or '-', which is not a valid DNS-1123 name.
+JOB_NAME="$(printf '%s' "${JOB_NAME}" | sed -e 's/[-.]*$//')"
 
 rendered="$(mktemp)"
 trap 'rm -f "${rendered}"' EXIT

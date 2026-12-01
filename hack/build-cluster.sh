@@ -121,7 +121,10 @@ printf '%s' "${SOURCE_DATE_EPOCH}" | grep -qE '^[0-9]+$' ||
 
 IMAGE_SHORT="$(printf '%s' "${IMAGE}" | sed -e 's|.*/||' | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9.-]/-/g')"
 JOB_NAME="build-${IMAGE_SHORT}-$(printf '%s' "${TAG}" | tr '[:upper:]' '[:lower:]' | sed -e 's/[^a-z0-9.-]/-/g')"
-JOB_NAME="${JOB_NAME:0:63}"
+# A DNS-1123 name must end alphanumeric, and the 63-char cut can land mid-tag on
+# a '-' or '.'. Strip those trailing characters after truncating, or the Job is
+# rejected as invalid for a long image name plus a long tag.
+JOB_NAME="$(printf '%s' "${JOB_NAME:0:63}" | sed -e 's/[-.]*$//')"
 
 rendered="$(mktemp)"
 trap 'rm -f "${rendered}"' EXIT
@@ -134,6 +137,7 @@ sed \
 	-e "s|secretName: ${GIT_SECRET_DEFAULT}$|secretName: ${GIT_SECRET}|g" \
 	-e "s|image: ${MINT_IMAGE_DEFAULT}$|image: ${MINT_IMAGE}|g" \
 	-e "s|- name: ${MINT_PULL_SECRET_DEFAULT}$|- name: ${MINT_PULL_SECRET}|g" \
+	-e "s|^  namespace: build$|  namespace: ${NAMESPACE}|" \
 	-e "s|__JOB_NAME__|${JOB_NAME}|g" \
 	-e "s|__REPO_URL__|${REPO_URL}|g" \
 	-e "s|__REF__|${REF}|g" \

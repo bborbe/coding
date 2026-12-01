@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Resolves BUILD_TARGET into the kubeconfig file and kubectl context that
 # `kubectl` actually needs, and provides the kc() helper every call goes
-# through. Sourced by hack/build-cluster.sh (per-build Job runner) and
-# hack/build-cluster-bootstrap.sh (cluster prerequisites) so the mapping
+# through. Sourced by build-cluster.sh (per-build Job runner) and, in repos that
+# carry it, build-cluster-bootstrap.sh (cluster prerequisites) so the mapping
 # cannot drift between the two.
 #
 # Defines variables and a function only: no `set -euo pipefail`, no `exit`,

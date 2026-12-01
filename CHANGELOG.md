@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.69.0
 
 - feat: **the shared build script prints its own SHA-256 at startup.** Consumers fetch `hack/build-cluster.sh` from the default branch, so the revision is not pinned per repo — printing the file's hash is what makes a build log traceable to the exact script that produced it. The hash is computed with `sha256sum` where present and `shasum -a 256` otherwise, because `sha256sum` is not a macOS builtin and a bare `make` shell does not guarantee coreutils on `PATH`. Task: 81f18fc5-f22f-45b5-8dd3-1d20675bed77
 

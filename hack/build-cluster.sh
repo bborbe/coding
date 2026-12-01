@@ -67,6 +67,15 @@ require TAG
 require IMAGE
 require PUSH_SECRET
 
+# The script's own identity, so a build log names the exact revision of this
+# shared file that ran it. The consumers fetch this file from the default branch,
+# so the revision is not pinned per repo; printing its hash is what makes a build
+# traceable to the script that produced it. Prefer sha256sum, fall back to
+# shasum: sha256sum is not a macOS builtin and is only present when coreutils'
+# gnubin dir is on PATH, which a bare `make` shell does not guarantee.
+BUILD_SCRIPT_SHA256="$(if command -v sha256sum >/dev/null 2>&1; then sha256sum "$0"; else shasum -a 256 "$0"; fi | cut -d' ' -f1)"
+printf 'build-cluster: script sha256 %s\n' "${BUILD_SCRIPT_SHA256}"
+
 # Values are substituted into the manifest with sed and land in shell scripts
 # inside it, so each one is restricted to a whitelist before rendering. A value
 # outside the whitelist is rejected, never escaped.

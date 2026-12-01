@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.68.1
 
 - fix: **the shared build script derives a collision-free `JOB_NAME`.** It truncated the tag from the right, so a long branch-derived tag lost the trailing `<branch>-<sha>` that distinguishes two builds of the same repo, and two commits on one branch could collapse onto the same Job name. The tag is now budgeted against the room the image name leaves (`TAG_BUDGET = 63 - 6 - ${#IMAGE_SHORT} - 1`, floored at 8) and truncated **from the front**, keeping the tail. Verified: `dev` → `build-github-releaser-agent-dev` (31 chars); `feat-very-long-branch-name-for-testing-abc1234` → 63 chars ending `abc1234`; `capitalcom-account-controller` and `capitalcom-account-converter` stay distinct. This is the derivation `Give Every Repo's Cluster Build Job a Repo-Qualified Name` landed per-repo, brought into the shared artifact so a change to it is one PR instead of one per consumer. Task: 81f18fc5-f22f-45b5-8dd3-1d20675bed77
 

@@ -215,11 +215,13 @@ bullets=$(awk '/^## Unreleased$/{flag=1;next}/^## /{flag=0}flag' CHANGELOG.md | 
 [ "$bullets" -gt 0 ] || die "## Unreleased has no bullet entries; nothing to release."
 ```
 
-Detect the opt-out once and carry it as `HAND_WRITTEN`. A repo is hand-written when it declares the marker **or** still carries a literal `## Unreleased` heading — that heading is the migration signal, and until a repo drops it the old path promotes its bullets rather than leaving them dangling:
+Detect the mode once and carry it as `HAND_WRITTEN`. An explicit `changelog: from-commits` marker forces generation (a repo migrating off `## Unreleased` may still carry a lingering heading). Otherwise a repo is hand-written when it declares the `hand-written` marker **or** still carries a literal `## Unreleased` heading — that heading is the migration signal, and until a repo drops it the old path promotes its bullets rather than leaving them dangling:
 
 ```bash
 HAND_WRITTEN=0
-if grep -qE '^\s*changelog:\s*hand-written' .maintainer.yaml 2>/dev/null \
+if grep -qE '^[[:space:]]*changelog:[[:space:]]*from-commits' .maintainer.yaml 2>/dev/null; then
+  HAND_WRITTEN=0   # explicit opt-in: always generate from commits
+elif grep -qE '^[[:space:]]*changelog:[[:space:]]*hand-written' .maintainer.yaml 2>/dev/null \
    || head -1 CHANGELOG.md | grep -q 'changelog: hand-written' \
    || grep -qE '^## Unreleased[[:space:]]*$' CHANGELOG.md; then
   HAND_WRITTEN=1

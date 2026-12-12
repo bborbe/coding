@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## v0.70.0
+## Unreleased
 
 - feat: **a repo can opt into commit-built changelog sections with `changelog: from-commits`.** `/coding:commit` Workflow A detects the marker and stops appending a `## Unreleased` bullet — the conventional commit subject is the entry. `/coding:github-release` already generates from commits; the marker now forces that path even if a lingering `## Unreleased` heading remains, so the two commands agree. The default stays the `## Unreleased` append, because a repo whose releaser (`github-releaser-agent`) still reads that section would otherwise release nothing; the marker is added only once the releaser builds from commits. Docs: `docs/changelog-guide.md` § Migration is opt-in. Change set: `commands/commit.md`, `commands/github-release.md`, `docs/changelog-guide.md`, `CHANGELOG.md`.
 

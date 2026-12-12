@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.70.0
 
 - feat: **the release builds its `## vX.Y.Z` section from the commit subjects since the last tag, so no PR edits a shared `## Unreleased` line.** `scripts/changelog-from-commits.py` reads `<last-tag>..HEAD`, keeps `feat`/`fix`/`perf`/`revert` subjects (dropping any commit with a `Changelog: skip` trailer), and groups one bullet per (PR, type) — a three-commit PR yields one bullet naming all three. `/coding:github-release` uses the generator instead of extracting `## Unreleased`; a repo that still carries a literal `## Unreleased` heading (or declares `changelog: hand-written`) keeps the old hand-written path until it drops the heading. The `changelog/unreleased-entry-required` gate is replaced by `git-commit/conventional-subject-required` (SHOULD): a source-changing PR passes when at least one non-merge commit subject matches the filter or a commit carries `Changelog: skip`. Two open PRs can no longer conflict on `CHANGELOG.md` by construction. Fixture tests: `scripts/tests/test-changelog-from-commits.sh`, `scripts/tests/test-commit-conventional-subject.sh`. Change set: `scripts/changelog-from-commits.py`, `scripts/rule-checks.sh`, `commands/github-release.md`, `docs/changelog-guide.md`, `rules/index.json`, `Makefile`, `CHANGELOG.md`.
 

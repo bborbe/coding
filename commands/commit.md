@@ -377,8 +377,8 @@ If Unreleased already has entries, APPEND new entries (don't overwrite existing 
 
 **Step A.5: Generate commit message**
 
-Create descriptive message by analyzing git diff output. See "Commit Message Generation Guidelines" section below.
-**IMPORTANT**: Do NOT use "release version vX.Y.Z" format. Use descriptive messages like "add feature X" or "fix bug Y".
+Create the subject from the diff. It **must** start with a conventional prefix — `feat:`, `fix:`, `perf:`, or `revert:` (optionally scoped / breaking) — because the changelog is built from commit subjects and the reviewer enforces `git-commit/conventional-subject-required`. In `from-commits` mode the subject **is** the changelog entry, so write it as a changelog line: `<type>: <what changed, in the user's terms>`.
+**IMPORTANT**: Do NOT use "release version vX.Y.Z" format.
 
 **Step A.5a: Safety check for Claude/MCP files**
 ```bash

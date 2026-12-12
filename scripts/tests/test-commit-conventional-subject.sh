@@ -68,4 +68,17 @@ git -C "$R4" add .maintainer.yaml foo.go
 git -C "$R4" commit -qm "Add the A function"
 [ "$(run_rule "$R4")" -eq 0 ] || fail "a hand-written opt-out must not be checked"
 
+# --- 5. a linked worktree is still checked --------------------------------
+# The PR-review checkout is a linked worktree, where `.git` is a FILE (a gitdir
+# pointer), not a directory. A `-d` test silently skipped the rule there; this
+# case is the regression guard.
+R5="$TMP/r5"; make_repo "$R5"
+WT="$TMP/r5-wt"
+git -C "$R5" worktree add -q "$WT" -b feat/wt
+printf 'package foo\n\nfunc A() {}\n' > "$WT/foo.go"
+git -C "$WT" add foo.go
+git -C "$WT" commit -qm "Add the A function"
+[ -f "$WT/.git" ] || fail "fixture precondition: .git must be a file in a linked worktree"
+[ "$(run_rule "$WT")" -ge 1 ] || fail "a linked worktree must still be checked (.git is a file)"
+
 echo "test-commit-conventional-subject: PASS"

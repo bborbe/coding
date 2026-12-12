@@ -298,7 +298,10 @@ check_commit_conventional_subject() {
   done
   [ "$shippable" -eq 1 ] || return 0
 
-  [ -d "$TARGET_DIR/.git" ] || return 0
+  # `.git` is a DIRECTORY in a normal clone but a FILE (a gitdir pointer) in a
+  # linked worktree — which is exactly the PR-review checkout. `-e`, never `-d`,
+  # or this rule silently no-ops in every worktree it is meant to run in.
+  [ -e "$TARGET_DIR/.git" ] || return 0
 
   # The PR's commit range: from the merge base with origin/master when that ref
   # is resolvable (a review checkout), else the same recent window

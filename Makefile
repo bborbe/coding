@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: precommit
-precommit: check-links check-changelog-fold test-changelog-unreleased-fold test-changelog-fold-stall test-ast-grep-runner-truncation test-rule-checks-argv check-json check-index check-coverage check-acceptance check-rule-tests bench-test check-manifests
+precommit: check-links check-changelog-fold test-changelog-unreleased-fold test-changelog-fold-stall test-changelog-from-commits test-commit-conventional-subject test-ast-grep-runner-truncation test-rule-checks-argv check-json check-index check-coverage check-acceptance check-rule-tests bench-test check-manifests
 
 .PHONY: bench
 bench:
@@ -51,6 +51,20 @@ test-changelog-unreleased-fold:
 .PHONY: test-changelog-fold-stall
 test-changelog-fold-stall:
 	@bash scripts/tests/test-changelog-fold-stall.sh
+
+# Fixture tests for scripts/changelog-from-commits.py: the filter, the
+# one-bullet-per-(PR,type) grouping, the `Changelog: skip` escape hatch, and
+# the last-tag range.
+.PHONY: test-changelog-from-commits
+test-changelog-from-commits:
+	@bash scripts/tests/test-changelog-from-commits.sh
+
+# Fixture tests for the git-commit/conventional-subject-required rule: a
+# non-conventional subject fails, a conventional one passes, a `Changelog:
+# skip` trailer passes, and a hand-written opt-out is not checked.
+.PHONY: test-commit-conventional-subject
+test-commit-conventional-subject:
+	@bash scripts/tests/test-commit-conventional-subject.sh
 
 # Fixture tests for the bounded, argv-free finding construction in
 # scripts/ast-grep-runner.sh: a 131072-byte match, an interpolated message over

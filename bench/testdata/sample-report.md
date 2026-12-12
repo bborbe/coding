@@ -7,8 +7,8 @@ This review was performed against the diff. The following findings were identifi
 - `agent-cmd/command-thin`: The slash command handler directly implements business logic instead of delegating to a specialist agent. Move the implementation to a dedicated agent.
 
 #### Should Fix (Important)
-- `changelog/unreleased-entry-required`: This PR introduces a user-facing change but the changelog has no entry under `## Unreleased`.
-  Update `CHANGELOG.md` with an entry describing the change.
+- `git-commit/conventional-subject-required`: This PR introduces a user-facing change but no commit subject is conventional, so the release would emit no entry.
+  Write a `feat:` / `fix:` / `perf:` / `revert:` commit subject, or add a `Changelog: skip` trailer.
 
 #### Nice to Have (Optional)
 None.

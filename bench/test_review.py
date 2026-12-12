@@ -405,8 +405,8 @@ class TestHarvestNormalizesSampleReport(unittest.TestCase):
 
         # Finding 3: Should Fix with continuation
         f3 = findings[2]
-        self.assertEqual(f3["rule_id"], "changelog/unreleased-entry-required")
-        self.assertIn("CHANGELOG.md", f3["body"])
+        self.assertEqual(f3["rule_id"], "git-commit/conventional-subject-required")
+        self.assertIn("commit subject", f3["body"])
 
         # All rule_ids are in the real index
         for f in findings:

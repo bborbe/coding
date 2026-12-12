@@ -138,16 +138,6 @@
     "owner": "agent-auditor"
   },
   {
-    "anchor": "changelog/unreleased-entry-required",
-    "applies_when": "the repo root contains a `CHANGELOG.md`, the PR changes at least one non-vendored file, and the PR adds **neither** a `-` bullet under `## Unreleased` **nor** a `changelog.d/<slug>.md` fragment.",
-    "doc_path": "docs/changelog-guide.md",
-    "enforcement": "script (`scripts/rule-checks.sh`) — diff-scoped only; when ≥1 non-vendored file changed and `CHANGELOG.md` exists at the repo root, pass if the diff touches a `changelog.d/<slug>.md` file that exists and holds at least one conventionally prefixed `- ` bullet (`changelog.d/README.md` never counts — the path alone is not an entry), else scan the `## Unreleased` section of the PR-HEAD `CHANGELOG.md` for a `-`/`*` bullet and flag when none is present. Deterministic state-check — does not depend on the review model executing a judgment step (so it fires reliably even on a weak review model). Trade-offs: no trivial-diff waiver (a comment/whitespace-only change still needs an entry), and a `## Unreleased` already populated by an earlier unreleased merge suppresses the flag.",
-    "enforcement_type": "script",
-    "id": "changelog/unreleased-entry-required",
-    "level": "SHOULD",
-    "owner": "agent-auditor"
-  },
-  {
     "anchor": "claude-md/agent-context-not-user-docs",
     "applies_when": "a project's CLAUDE.md duplicates README.md user-facing content (install instructions, feature marketing, usage tutorials) instead of serving as terse agent-operational context (build commands, architecture map, constraints).",
     "doc_path": "docs/claude-md-guide.md",
@@ -158,6 +148,19 @@
     "owner": "agent-auditor",
     "trigger": [
       "CLAUDE.md"
+    ]
+  },
+  {
+    "anchor": "git-commit/conventional-subject-required",
+    "applies_when": "the repo root contains a `CHANGELOG.md`, the PR changes at least one non-vendored file, and no non-merge commit subject in the PR matches `^(feat|fix|perf|revert)(\\([^)]*\\))?!?:\\s+` and no commit carries a `Changelog: skip` trailer. A repo that declares `changelog: hand-written` (in `.maintainer.yaml`, or a `<!-- changelog: hand-written -->` first line of `CHANGELOG.md`) keeps the old hand-written path and is not checked.",
+    "doc_path": "docs/changelog-guide.md",
+    "enforcement": "script (`scripts/rule-checks.sh`) — diff-scoped; when ≥1 non-vendored file changed and `CHANGELOG.md` exists at the repo root, pass if any non-merge commit subject matches the filter or a commit carries the `Changelog: skip` trailer; else emit `git-commit/conventional-subject-required` at SHOULD. Deterministic — no model judgment.",
+    "enforcement_type": "script",
+    "id": "git-commit/conventional-subject-required",
+    "level": "SHOULD",
+    "owner": "agent-auditor",
+    "trigger": [
+      "CHANGELOG.md"
     ]
   },
   {

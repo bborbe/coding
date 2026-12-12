@@ -280,13 +280,18 @@ ELSE:
 
 ---
 
-#### Workflow A: Unreleased Append (Feature Branch OR maintainer-bot Auto-Release)
+#### Workflow A: Changelog Entry (Feature Branch OR maintainer-bot Auto-Release)
 
-Adds changes to `## Unreleased` section. No version increment, no tag.
+Adds the changelog entry. No version increment, no tag.
+
+**Two modes, chosen by the repo's `.maintainer.yaml`:**
+
+- **`changelog: from-commits`** — the commit subject **is** the entry. Do **not** edit `CHANGELOG.md` and do not create `## Unreleased`; the release builds the version section from the commit subjects since the last tag (`scripts/changelog-from-commits.py`). Use this only for a repo whose releaser builds sections from commits.
+- **default (no marker)** — append a `- ` bullet under `## Unreleased`, exactly as before. The `github-releaser-agent` still reads that section, so a repo stays on this mode until its releaser migrates.
 
 Triggered for:
 - Any feature branch with `CHANGELOG.md`
-- **Any branch (including master) when `.maintainer.yaml: release.autoRelease: true`** — `github-releaser-agent` will rename `## Unreleased` → `## vX.Y.Z` and tag within ~10 min of push.
+- **Any branch (including master) when `.maintainer.yaml: release.autoRelease: true`** — `github-releaser-agent` will rename `## Unreleased` → `## vX.Y.Z` and tag within ~10 min of push (default mode), or build the section from commits (from-commits mode).
 
 **Do not skip this workflow on repo-history grounds.** A repo whose past CI-only commits carry no `## Unreleased` bullet is not evidence that the bullet is unwanted. The reviewer enforces `git-commit/conventional-subject-required`: at least one non-merge commit subject is `feat:`/`fix:`/`perf:`/`revert:` (or a commit carries a `Changelog: skip` trailer). Until the `github-releaser-agent` migrates to commit-built sections, an `autoRelease` repo's release still reads `## Unreleased`, so this workflow also appends the bullet — the two requirements coexist during the migration. **History describes what shipped; the reviewer describes what is enforced.** Observed 2026-10-05 on `Seibert-Data/lib-mdm#14`: this skill routed here correctly, the session overrode it citing the repo's own CI-only commits, and the reviewer rejected the PR until the bullet was added on the next push.
 
@@ -335,7 +340,19 @@ cd $PROJECT_DIR && git status --short
 cd $PROJECT_DIR && git diff --stat
 ```
 
-**Step A.3: Ensure Unreleased section exists**
+**Step A.3: Changelog entry — branch on the repo's mode**
+
+Detect the mode once:
+
+```bash
+FROM_COMMITS=0
+grep -qE '^[[:space:]]*changelog:[[:space:]]*from-commits' "$PROJECT_DIR/.maintainer.yaml" 2>/dev/null && FROM_COMMITS=1
+```
+
+- **`FROM_COMMITS=1`** — do **nothing** to `CHANGELOG.md`: the commit subject is the entry (Step A.5 writes it in conventional form). Skip to A.5.
+- **`FROM_COMMITS=0`** (default) — run Steps A.3 and A.4 as written below.
+
+**Step A.3 (default mode): Ensure Unreleased section exists**
 
 Check if `## Unreleased` already exists in CHANGELOG.md:
 ```bash
@@ -347,7 +364,7 @@ If NOT found, create it by inserting `## Unreleased` after the preamble, before 
 - Insert `## Unreleased\n` immediately before it
 - If no version entries exist, insert after all header/preamble text
 
-**Step A.4: Add changes to Unreleased section**
+**Step A.4 (default mode): Add changes to Unreleased section**
 
 Analyze the diff and add descriptive bullet points under `## Unreleased`:
 ```markdown
@@ -360,8 +377,8 @@ If Unreleased already has entries, APPEND new entries (don't overwrite existing 
 
 **Step A.5: Generate commit message**
 
-Create descriptive message by analyzing git diff output. See "Commit Message Generation Guidelines" section below.
-**IMPORTANT**: Do NOT use "release version vX.Y.Z" format. Use descriptive messages like "add feature X" or "fix bug Y".
+Create the subject from the diff. It **must** start with a conventional prefix — `feat:`, `fix:`, `perf:`, or `revert:` (optionally scoped / breaking) — because the changelog is built from commit subjects and the reviewer enforces `git-commit/conventional-subject-required`. In `from-commits` mode the subject **is** the changelog entry, so write it as a changelog line: `<type>: <what changed, in the user's terms>`.
+**IMPORTANT**: Do NOT use "release version vX.Y.Z" format.
 
 **Step A.5a: Safety check for Claude/MCP files**
 ```bash

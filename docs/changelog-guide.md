@@ -147,6 +147,7 @@ Add Foo.Bar
 - Every source-changing PR carries at least one commit whose subject starts with `feat`, `fix`, `perf` or `revert` (optionally scoped / breaking-marked). Other types (`refactor`, `test`, `docs`, `chore`, `ci`, `build`, `style`) and non-conventional subjects are **not** changelog entries.
 - A commit that deliberately needs no entry carries a `Changelog: skip` trailer. The release drops it from the section.
 - The entry lives in the commit message, not in `CHANGELOG.md` — a feature PR never edits `CHANGELOG.md`.
+- **Migration is opt-in.** A repo declares `changelog: from-commits` in `.maintainer.yaml` to move onto the generated path: `/coding:commit` stops appending the `## Unreleased` bullet and `/coding:github-release` builds the section from commits. Until the repo's releaser also builds from commits, the default stays the `## Unreleased` append — so do not add the marker to a repo whose releaser still reads `## Unreleased`.
 - Not a version-string bump — the commit subject is not a manifest edit (see § Version Alignment Is Release-Time).
 
 ## Per-PR Changelog Fragments (SUPERSEDED)

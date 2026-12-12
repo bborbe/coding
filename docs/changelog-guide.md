@@ -24,16 +24,17 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
-
-- feat: Add SpecWatcher to monitor specs/ for approved status changes
-- fix: Remove stale Docker container before starting a new executor run
-
 ## v1.5.0
 
-- feat: Add FuncRunner interface for executing functions with custom behavior
-- fix: Fix WaiterUntil to handle equal times correctly
+- **feat** — a1b2c3d feat: Add SpecWatcher to monitor specs/ for approved status changes
+- **fix** — d4e5f6a fix: Remove stale Docker container before starting a new executor run
+
+## v1.4.0
+
+- **feat** — 9c8b7a6 feat: Add FuncRunner interface for executing functions with custom behavior
 ```
+
+There is **no `## Unreleased` section**. The version section is generated at release time from the commit subjects since the last tag (`scripts/changelog-from-commits.py`), so no PR edits `CHANGELOG.md` and two open PRs can never conflict on it.
 
 ### RULE changelog/preamble-frozen (MUST)
 
@@ -114,70 +115,51 @@ Every `## Unreleased` entry must start with a conventional prefix:
 
 dark-factory reads these prefixes to determine the version bump automatically. Any `feat:` entry → minor bump; everything else → patch bump.
 
-## Every Source-Changing PR Needs an Unreleased Entry (REQUIRED)
+## The Changelog Is Built From Commit Subjects (REQUIRED)
 
-### RULE changelog/unreleased-entry-required (SHOULD)
+### RULE git-commit/conventional-subject-required (SHOULD)
 
 **Owner**: agent-auditor
-**Applies when**: the repo root contains a `CHANGELOG.md`, the PR changes at least one non-vendored file, and the PR adds **neither** a `-` bullet under `## Unreleased` **nor** a `changelog.d/<slug>.md` fragment.
-**Enforcement**: script (`scripts/rule-checks.sh`) — diff-scoped only; when ≥1 non-vendored file changed and `CHANGELOG.md` exists at the repo root, pass if the diff touches a `changelog.d/<slug>.md` file that exists and holds at least one conventionally prefixed `- ` bullet (`changelog.d/README.md` never counts — the path alone is not an entry), else scan the `## Unreleased` section of the PR-HEAD `CHANGELOG.md` for a `-`/`*` bullet and flag when none is present. Deterministic state-check — does not depend on the review model executing a judgment step (so it fires reliably even on a weak review model). Trade-offs: no trivial-diff waiver (a comment/whitespace-only change still needs an entry), and a `## Unreleased` already populated by an earlier unreleased merge suppresses the flag.
-**Why**: In an `autoRelease: true` repo the release agent renames `## Unreleased` → `## vX.Y.Z` after merge. A PR merged with an empty `## Unreleased` makes the release agent no-op — the change reaches `master` but never ships to consumers. Requiring one bullet per source-changing PR is the forcing function that keeps every merge releasable. Gate on `CHANGELOG.md` presence alone, not `autoRelease` — manual-release repos also need the section current for the human releaser.
-
-#### Bad
-
-```markdown
-# PR edits pkg/foo/foo.go and adds no CHANGELOG.md entry.
-# ## Unreleased stays empty → after merge the release agent has
-# nothing to promote → no version ships.
-```
+**Applies when**: the repo root contains a `CHANGELOG.md`, the PR changes at least one non-vendored file, and no non-merge commit subject in the PR matches `^(feat|fix|perf|revert)(\([^)]*\))?!?:\s+` and no commit carries a `Changelog: skip` trailer. A repo that declares `changelog: hand-written` (in `.maintainer.yaml`, or a `<!-- changelog: hand-written -->` first line of `CHANGELOG.md`) keeps the old hand-written path and is not checked.
+**Enforcement**: script (`scripts/rule-checks.sh`) — diff-scoped; when ≥1 non-vendored file changed and `CHANGELOG.md` exists at the repo root, pass if any non-merge commit subject matches the filter or a commit carries the `Changelog: skip` trailer; else emit `git-commit/conventional-subject-required` at SHOULD. Deterministic — no model judgment.
+**Trigger**: CHANGELOG.md
+**Why**: The release builds the version section from the commit subjects since the last tag (`scripts/changelog-from-commits.py`). The commit message **is** the changelog entry, written by the author at the moment they know what changed. A PR whose commits carry no conventional subject ships no entry. There is no shared `## Unreleased` line for a PR to edit, so two open PRs can never conflict on `CHANGELOG.md`.
 
 #### Good
 
 ```markdown
-## Unreleased
+# Commit subject — the entry, written in the author's own words:
+feat: Add Foo.Bar to expose the widget count on the status endpoint
 
-- feat: Add Foo.Bar to expose the widget count on the status endpoint
+# The release then emits:
+## v1.6.0
+- **feat** — a1b2c3d feat: Add Foo.Bar to expose the widget count on the status endpoint
 ```
 
-#### Good — fragment repos
+#### Bad
 
 ```markdown
-# PR adds changelog.d/feat-foo-bar.md and leaves CHANGELOG.md untouched.
-# The repo's post-merge fold promotes the fragment into ## Unreleased.
-- feat: Add Foo.Bar to expose the widget count on the status endpoint
+# No conventional prefix → the release emits no entry for this commit:
+Add Foo.Bar
 ```
 
 **Rules:**
-- Every PR that changes a non-vendored file in a repo with a `CHANGELOG.md` adds one entry — a `## Unreleased` bullet (with a conventional prefix per the rule above), or, in a repo that folds fragments, a `changelog.d/<slug>.md` file carrying that bullet.
-- Deterministic state-check — the check reads the PR-HEAD `## Unreleased` section, not the diff, so it needs no base-branch resolution and fires regardless of the review model. It intentionally has **no** trivial-diff waiver.
-- Not a version-string bump — the entry is a bullet under `## Unreleased`, never a manifest edit (see § Version Alignment Is Release-Time).
+- Every source-changing PR carries at least one commit whose subject starts with `feat`, `fix`, `perf` or `revert` (optionally scoped / breaking-marked). Other types (`refactor`, `test`, `docs`, `chore`, `ci`, `build`, `style`) and non-conventional subjects are **not** changelog entries.
+- A commit that deliberately needs no entry carries a `Changelog: skip` trailer. The release drops it from the section.
+- The entry lives in the commit message, not in `CHANGELOG.md` — a feature PR never edits `CHANGELOG.md`.
+- Not a version-string bump — the commit subject is not a manifest edit (see § Version Alignment Is Release-Time).
 
-## Per-PR Changelog Fragments
+## Per-PR Changelog Fragments (SUPERSEDED)
 
-A repo may replace the shared `## Unreleased` block with per-PR files under
-`changelog.d/`. Every PR adds one `changelog.d/<slug>.md` and touches nothing in
-`CHANGELOG.md`, so two PRs that both carry an entry touch different files and cannot
-conflict — the collision the shared block caused on every merge and again on every
-release.
-
-- **The fragment holds the bullet(s)** the release notes should carry, conventionally
-  prefixed. Prose above the bullet is allowed and is not copied into `CHANGELOG.md`.
-- **Assembly order is filename sort** (C locale). When order matters, prefix the names
-  `0001-`, `0002-`. mtime is deliberately not used: git does not preserve it, so the
-  order would differ between a fresh clone and the machine that wrote the file.
-- **The fold runs post-merge**, on the push to master, and concatenates the pending
-  fragments into `## Unreleased`; the release cut then promotes `## Unreleased` exactly
-  as before. A release poll landing between the merge and the fold commit defers that
-  entry to the next release — it is never lost.
-- **The rule accepts a fragment as the entry** (see above), so a fragment repo's PRs are
-  not flagged for lacking an `## Unreleased` bullet.
-
-Reference implementation: `bborbe/claude-supervisor` (`scripts/changelog-fold.py`,
-`changelog.d/README.md`).
+The `changelog.d/<slug>.md` fragment convention is **superseded** by building the
+section from commit subjects. It existed to keep two PRs from editing the same
+`## Unreleased` block; the commit message now carries the entry, so there is no
+file to write and no fold to run. A repo that still carries `changelog.d/` files
+can drop them; they are not read by the release.
 
 ## Entry Style
 
-**Format:** `- <prefix>: <what> [context]`
+**Format (commit subject):** `<type>(<scope>)?(!)?: <what> [context]`
 
 **Be specific:**
 - Name the exact type, function, command, or package touched
@@ -186,55 +168,52 @@ Reference implementation: `bborbe/claude-supervisor` (`scripts/changelog-fold.py
 
 ## Anti-Patterns
 
-❌ `- Add SpecWatcher` — missing prefix, bump detection fails
-✅ `- feat: Add SpecWatcher to monitor specs/ for approved status changes`
+❌ `Add SpecWatcher` — no conventional prefix, so the release emits no entry
+✅ `feat: Add SpecWatcher to monitor specs/ for approved status changes`
 
-❌ `- feat: update go and deps` — wrong prefix (chore), and too vague
-✅ `- chore: Update Go from 1.25.5 to 1.26.0`
-✅ `- chore: Update github.com/bborbe/errors to v1.5.2`
+❌ `feat: update go and deps` — wrong prefix (chore), and too vague
+✅ `chore: Update Go from 1.25.5 to 1.26.0`
+✅ `chore: Update github.com/bborbe/errors to v1.5.2`
 
-❌ `- fix: refactor` — what was refactored?
-✅ `- refactor: Extract worktree cleanup to reduce cognitive complexity`
+❌ `fix: refactor` — what was refactored?
+✅ `refactor: Extract worktree cleanup to reduce cognitive complexity`
 
-❌ `- test: add tests` — for what?
-✅ `- test: Add processor test suite covering retry and failure paths (12 tests)`
+❌ `test: add tests` — for what?
+✅ `test: Add processor test suite covering retry and failure paths (12 tests)`
 
-❌ `- fix: fix bug` — which bug?
-✅ `- fix: Fix NormalizeFilenames number conflict on non-standard filename format`
+❌ `fix: fix bug` — which bug?
+✅ `fix: Fix NormalizeFilenames number conflict on non-standard filename format`
 
-## Merge Conflicts in Unreleased
+## No Merge Conflicts in the Changelog
 
-Multiple feature branches writing to `## Unreleased` will conflict. Resolution: keep both bullet lists, remove conflict markers. A repo on § Per-PR Changelog Fragments does not have this problem — its PRs never touch `CHANGELOG.md`.
-
-```markdown
-## Unreleased
-- feat: Add SpecWatcher
-- fix: Remove stale container before run
-```
+The conflict class is gone by construction: PRs never touch `CHANGELOG.md`, so two
+open PRs cannot both edit the same line. A repo that still carries a legacy
+`## Unreleased` heading can leave it; it is not read by the release and is not
+renamed. Remove it in a follow-up if it is empty.
 
 ## Version Alignment Is Release-Time, Not Feature-PR-Time
 
 In repos with `.maintainer.yaml: release.autoRelease: true` (the bborbe default — coding, vault-cli, dark-factory, semantic-search, …), a feature PR:
 
-- adds bullets under `## Unreleased`
+- writes a conventional commit subject (the changelog entry)
+- does **NOT** edit `CHANGELOG.md`
 - does **NOT** bump version strings in `plugin.json` / `marketplace.json` / `pyproject.toml` / `Cargo.toml`
 
-During development all version strings stay at the **last released** version and remain mutually equal — that is the correct, aligned state. The release agent renames `## Unreleased` → `## vX.Y.Z` and bumps every manifest together **post-merge**; the four-string alignment is a release-time gate (`make release-check`), not a feature-PR gate.
+During development all version strings stay at the **last released** version and remain mutually equal — that is the correct, aligned state. The release agent builds the new `## vX.Y.Z` section from the commits since the last tag and bumps every manifest together **post-merge**; the four-string alignment is a release-time gate (`make release-check`), not a feature-PR gate.
 
 **Review guidance — do NOT flag as a violation:**
 
-- an `## Unreleased` section above the latest `## vX.Y.Z`
-- manifest versions equal to the latest *released* `## vX.Y.Z` while `## Unreleased` holds pending bullets — they are aligned; `## Unreleased` is not a version string
+- manifest versions equal to the latest *released* `## vX.Y.Z` — they are aligned; the pending work is in commits, not in a version string
 
-Only flag misalignment when the top **versioned** `## vX.Y.Z` entry disagrees with a manifest. `## Unreleased` never counts as a version.
+Only flag misalignment when the top **versioned** `## vX.Y.Z` entry disagrees with a manifest.
 
 ## Validation
 
-- [ ] Every `## Unreleased` entry has a conventional prefix (`feat:`, `fix:`, etc.)
-- [ ] `feat:` used only for genuine new features/capabilities
-- [ ] Descriptions are specific — name types, functions, commands
+- [ ] Every source-changing PR carries at least one `feat` / `fix` / `perf` / `revert` commit subject (or a `Changelog: skip` trailer)
+- [ ] `feat` used only for genuine new features/capabilities
+- [ ] Commit subjects are specific — name types, functions, commands
 - [ ] Dependency updates use `chore:` and include version numbers
-- [ ] No vague entries (`fix: fix bug`, `chore: update deps`)
+- [ ] No vague subjects (`fix: fix bug`, `chore: update deps`)
 - [ ] Preamble present with SemVer link
 - [ ] Newest version at top
-- [ ] In an autoRelease repo, the feature PR did NOT bump manifest version strings — `## Unreleased` above the last released `## vX.Y.Z` with manifests still at that released version is correct, not a violation
+- [ ] In an autoRelease repo, the feature PR did NOT edit `CHANGELOG.md` and did NOT bump manifest version strings

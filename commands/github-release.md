@@ -1,5 +1,5 @@
 ---
-description: Release a git repo — cwd, a directory path, or `owner/repo` / GitHub URL (clone to tmp). Classify bump from `## Unreleased`, rewrite header, bump Claude Code plugin manifests, gate on `make check-versions`, commit, tag, push. PR + auto-merge fallback for branch-protected repos.
+description: Release a git repo — cwd, a directory path, or `owner/repo` / GitHub URL (clone to tmp). Build the version section from the commits since the last tag, classify the bump from them, bump Claude Code plugin manifests, gate on `make check-versions`, commit, tag, push. PR + auto-merge fallback for branch-protected repos.
 argument-hint: "[target] [--dry-run]"
 allowed-tools:
   - Bash(git clone:*)
@@ -57,7 +57,7 @@ Same release logic as the maintainer agent's `planning` + `execution` phases (`a
   - `https://github.com/owner/repo[.git]` → same clone-to-tmp
 - **`--dry-run`** — print the plan; no git writes, no remote calls (except read-only `gh api`), no commit, no tag, no push
 
-Bump is always auto-classified from `## Unreleased`. No flag overrides — the major-bump confirm step (#6) gives you the downgrade choice when Claude over-classifies.
+Bump is always auto-classified from the commits since the last tag. No flag overrides — the major-bump confirm step (#6) gives you the downgrade choice when Claude over-classifies.
 
 Examples:
 
@@ -195,22 +195,35 @@ Carry three facts into the rest of the run:
 
 `MANIFESTS` holds one repo-relative path per line (`.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`); on a repo with neither it is empty and the release commit stays `CHANGELOG.md`-only. `python3 "$RELEASE_HELPER" --plan` renders the same detection as the human-facing plan line used in step 6.
 
-### 2. CHANGELOG preconditions
+### 2. Changelog source — generated from commits, or a hand-written opt-out
 
-Same rules as `/github-release-task-agent` planning phase:
+The version section is **generated from the commits since the last tag** (step 4). No PR edits a shared `## Unreleased` line, so a repo with no `## Unreleased` heading is the normal, expected state — nothing to check here.
 
-**P1. `## Unreleased` MUST be the first `## ` heading.**
+A repo that still wants a hand-written section opts out by declaring `changelog: hand-written` in `.maintainer.yaml`, or a `<!-- changelog: hand-written -->` marker on the first line of `CHANGELOG.md`. Only an opt-out repo takes the old `## Unreleased` path, and only then do these two preconditions apply:
+
+**P1 (opt-out only). `## Unreleased` MUST be the first `## ` heading.**
 
 ```bash
 first=$(grep -nE '^## ' CHANGELOG.md | head -1)
 echo "$first" | grep -q ': *## Unreleased$' || die "Unreleased is not the first ## section (found: $first). Move ## Unreleased above all release headings."
 ```
 
-**P2. `## Unreleased` MUST have ≥1 `- ` bullet.**
+**P2 (opt-out only). `## Unreleased` MUST have ≥1 `- ` bullet.**
 
 ```bash
 bullets=$(awk '/^## Unreleased$/{flag=1;next}/^## /{flag=0}flag' CHANGELOG.md | grep -c '^- ')
 [ "$bullets" -gt 0 ] || die "## Unreleased has no bullet entries; nothing to release."
+```
+
+Detect the opt-out once and carry it as `HAND_WRITTEN`. A repo is hand-written when it declares the marker **or** still carries a literal `## Unreleased` heading — that heading is the migration signal, and until a repo drops it the old path promotes its bullets rather than leaving them dangling:
+
+```bash
+HAND_WRITTEN=0
+if grep -qE '^\s*changelog:\s*hand-written' .maintainer.yaml 2>/dev/null \
+   || head -1 CHANGELOG.md | grep -q 'changelog: hand-written' \
+   || grep -qE '^## Unreleased[[:space:]]*$' CHANGELOG.md; then
+  HAND_WRITTEN=1
+fi
 ```
 
 ### 3. Detect current version + header style
@@ -230,9 +243,25 @@ case "$sample" in
 esac
 ```
 
-### 4. Classify bump + rewrite bullets via `release-changelog-assistant`
+### 4. Build the version section from commits since the last tag
 
-You're already `cd`'d into `$workdir` (Step 0). The agent reads `CHANGELOG.md` from cwd and extracts the `## Unreleased` block itself. Invoke via the Task tool with the `/coding:github-release` profile (`majorBumpAllowed=true`, `rewriteChangelogEntries=true`) — operator-facing path gets full classification and AI rewrite.
+For every repo except a hand-written opt-out (`HAND_WRITTEN=1`), the section is generated from the commit messages in `<last-tag>..HEAD`:
+
+```bash
+gen="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/changelog-from-commits.py"
+GEN_JSON=$(python3 "$gen" --last-tag "$current" --format json) || die "changelog generator failed"
+```
+
+The generator keeps only `feat` / `fix` / `perf` / `revert` subjects, drops any commit carrying a `Changelog: skip` trailer, and groups one bullet per (PR, type) — a PR with three `fix:` commits yields one bullet naming all three. Parse its JSON:
+
+- `bump` → drives Step 5 (version arithmetic) and Step 6 (plan + confirm)
+- `entries` → the grouped bullets, written under the new `## vX.Y.Z` heading at Step 8
+- `dropped` → non-conventional commits in range; show them in the Step 6 plan so an author sees which subjects produced no entry
+- `count` → number of entries; `count == 0` means nothing to release → abort
+
+⚠️ A commit whose subject is not `feat` / `fix` / `perf` / `revert` produces **no** changelog entry. That is the contract, not a bug: the commit message is the changelog source, so the author writes it in their own words at commit time. `dropped` is printed so a lost entry is visible before the cut, never silently.
+
+**Hand-written opt-out (`HAND_WRITTEN=1`).** Keep the old path: invoke `release-changelog-assistant` and use its `unreleased_body` / `rewritten_unreleased` exactly as before. Only these repos still consume `## Unreleased`.
 
 ```
 Task(
@@ -245,13 +274,7 @@ Task(
 )
 ```
 
-Parse the returned JSON. Check for `error` field first; abort with the error message if present. Otherwise:
-- `bump` → drives Step 5 (version arithmetic) and Step 6 (plan + confirm)
-- `unreleased_body` → the verbatim extracted body; used by Step 8 for an atomic Edit-tool match-and-replace (no re-parsing needed)
-- `rewritten_unreleased` → if non-empty, replaces `unreleased_body` in CHANGELOG.md at Step 8. If empty, only the header gets rewritten.
-- `reasoning` → shown in Step 6 plan output
-
-**Why these flags:** Direct operator release wants the full pipeline — major-bump classification (caller can downgrade at the confirm step) and AI rewrite for clean release notes. Matches the K8s `agent/github-releaser` planning-phase behavior, so a local dry-run can preview what autonomous release would do.
+Parse the returned JSON. Check for `error` field first; abort with the error message if present. Otherwise `bump` drives Step 5, `unreleased_body` is the verbatim text Step 8 replaces, `rewritten_unreleased` (when non-empty) is the replacement body, and `reasoning` is shown in the Step 6 plan.
 
 **Pre-1.0 cap (always-on)** still applies inside the agent — `current_version` starting with `0.` or `v0.` never returns `bump: major` even with `majorBumpAllowed=true`. The agent will downgrade to `minor` with a `pre-1.0` mention in `reasoning`.
 
@@ -285,17 +308,18 @@ Always print the plan first:
 Release plan for <owner>/<repo>:
   current: v1.2.6
   next:    v1.2.7  (patch)
-  reason:  internal refactor + dep bumps, no API changes
+  reason:  only fix/perf commits since v1.2.6
   header:  ## v1.2.7
   files:   CHANGELOG.md
            .claude-plugin/plugin.json
            .claude-plugin/marketplace.json
   gate:    make check-versions (after the commit, before push)
   doc:     docs/releasing-coding.md — "## 🚨 Version alignment — locked at release time only"
-  bullets (3):
-    - bump go-deps
-    - tidy
-    - factor out helpers
+  entries (2, generated from commits v1.2.6..HEAD):
+    - **fix** — a1b2c3d fix: budget the tag so JOB_NAME keeps its tail
+    - **feat** — e4f5g6h feat: print the build sha at startup, h7i8j9k feat: add the shared bundle
+  dropped (1, no changelog entry):
+    - 9z8y7x chore: rebuild the index
 ```
 
 The `files:`, `gate:` and `doc:` lines come from step 1b:
@@ -303,6 +327,8 @@ The `files:`, `gate:` and `doc:` lines come from step 1b:
 - `files:` lists `CHANGELOG.md` plus every path in `MANIFESTS` (a non-plugin repo shows `CHANGELOG.md` alone).
 - `gate:` appears only when `CHECK_VERSIONS=1`.
 - `doc:` appears only when `VERSION_SECTION` is non-empty, and quotes the heading **as read from the file** — never a literal from this command. When `docs/releasing*.md` exists but carries no version-alignment heading, print `doc:     <path> — no version-alignment section found` instead, so the absence is visible rather than silent.
+
+The `entries:` list is `GEN_JSON.entries` verbatim (grouped bullets), and `dropped:` lists `GEN_JSON.dropped` so a non-conventional subject is visible before the cut. On the hand-written opt-out path, print the `## Unreleased` bullets instead, as before.
 
 If `--dry-run` → exit here. **No confirm, no writes.**
 
@@ -329,9 +355,29 @@ OR=$(owner_repo)
 gh api "repos/${OR}/git/refs/tags/$next" --silent 2>/dev/null && die "tag $next already exists on remote"
 ```
 
-### 8. Rewrite header (+ rewritten bullets) + commit
+### 8. Write the version section (+ rewritten bullets) + commit
 
-If the agent returned a non-empty `rewritten_unreleased`, use the Edit tool to atomically replace the Unreleased block (`unreleased_body` from Step 4 is the verbatim text — pass it as `old_string`):
+**Generated path (default).** Insert a new `## vX.Y.Z` section carrying the generated entries immediately above the highest existing `## ` heading, leaving the preamble and every released section untouched. `GEN_ENTRIES` is `GEN_JSON.entries` joined by newlines:
+
+```bash
+GEN_ENTRIES=$(printf '%s\n' "$GEN_JSON" | python3 -c 'import json,sys; print("\n".join(json.load(sys.stdin)["entries"]))')
+first=$(grep -nE '^## ' CHANGELOG.md | head -1 | cut -d: -f1)
+if [ -n "$first" ]; then
+  { head -n "$((first - 1))" CHANGELOG.md
+    printf '## %s\n\n%s\n\n' "$next" "$GEN_ENTRIES"
+    tail -n +"$first" CHANGELOG.md
+  } > CHANGELOG.md.new
+else
+  { cat CHANGELOG.md
+    printf '\n## %s\n\n%s\n' "$next" "$GEN_ENTRIES"
+  } > CHANGELOG.md.new
+fi
+mv CHANGELOG.md.new CHANGELOG.md
+```
+
+A repo that still carries a `## Unreleased` heading is not special: the new section is inserted above it, and the heading is left as a legacy section (it never gains a release). Remove it in a follow-up if it is empty.
+
+**Hand-written opt-out path (`HAND_WRITTEN=1`).** If the agent returned a non-empty `rewritten_unreleased`, use the Edit tool to atomically replace the Unreleased block (`unreleased_body` from Step 4 is the verbatim text — pass it as `old_string`):
 
 ```
 Edit(CHANGELOG.md):

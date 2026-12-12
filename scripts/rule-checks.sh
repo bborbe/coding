@@ -264,21 +264,29 @@ check_changelog_preamble_frozen() {
 }
 
 # ---------------------------------------------------------------------------
-# RULE: changelog/unreleased-entry-required (SHOULD)
-# Deterministic state-check: a source-changing PR in a repo that HAS a
-# CHANGELOG.md must leave an entry for the autoRelease agent to promote
-# post-merge. An entry is EITHER a `- ` bullet under `## Unreleased` OR a new
-# `changelog.d/<slug>.md` fragment that the repo's post-merge fold promotes into
-# `## Unreleased`. Diff-scoped only.
+# RULE: git-commit/conventional-subject-required (SHOULD)
+# The changelog is built from commit subjects at release time, so a
+# source-changing PR in a repo that HAS a CHANGELOG.md must carry at least one
+# subject matching ^(feat|fix|perf|revert)(\([^)]*\))?!?:\s+ — or a
+# `Changelog: skip` trailer on a commit that deliberately ships no entry.
+# There is no `## Unreleased` bullet to add any more; the commit message is the
+# entry. Diff-scoped only. A repo that opts out with `changelog: hand-written`
+# keeps the old hand-written section and is not checked here.
 # ---------------------------------------------------------------------------
-check_changelog_unreleased_entry_required() {
+check_commit_conventional_subject() {
   # Diff-scoped only — needs the PR's changed-file set to attribute the change.
-  # A whole-repo run (no changed-file filter) would flag every repo mid-cycle
-  # whose ## Unreleased is legitimately empty, so skip when unfiltered.
   [ "${#CHANGED_FILES[@]}" -gt 0 ] || return 0
 
   local cl="$TARGET_DIR/CHANGELOG.md"
   [ -f "$cl" ] || return 0  # repo has no CHANGELOG → rule N/A
+
+  # Hand-written opt-out: this repo still maintains `## Unreleased` by hand.
+  if grep -qE '^[[:space:]]*changelog:[[:space:]]*hand-written' "$TARGET_DIR/.maintainer.yaml" 2>/dev/null; then
+    return 0
+  fi
+  if grep -q 'changelog: hand-written' <<< "$(head -1 "$cl" 2>/dev/null)"; then
+    return 0
+  fi
 
   # Require at least one non-vendored changed file (something shippable).
   local shippable=0 f
@@ -290,54 +298,42 @@ check_changelog_unreleased_entry_required() {
   done
   [ "$shippable" -eq 1 ] || return 0
 
-  # A per-PR changelog fragment IS the entry. A repo that adopts fragments has each PR
-  # add `changelog.d/<slug>.md` and leave CHANGELOG.md untouched; a post-merge fold
-  # promotes the fragment into `## Unreleased`, so the release agent still has
-  # something to cut. Without this arm the rule flags every PR in such a repo and
-  # nothing can merge.
-  # CHANGED_FILES holds absolute paths (normalised above), so the pattern needs the
-  # leading `*` — a bare `changelog.d/*.md` would never match and the arm would be
-  # silently dead, which is the failure mode this rule exists to catch elsewhere.
-  # The PATH alone is not the entry: `changelog.d/README.md` documents the convention
-  # and a fragment can be modified without carrying anything, so the file must exist
-  # and hold at least one conventionally prefixed bullet. Matching on the path only
-  # let a README edit satisfy the rule with no entry at all.
-  for f in "${CHANGED_FILES[@]}"; do
-    case "$f" in
-      */changelog.d/*.md) ;;
-      *) continue ;;
-    esac
-    case "${f##*/}" in README.md) continue ;; esac
-    [ -f "$f" ] || continue
-    if grep -qE '^- (feat|fix|refactor|test|docs|chore|perf):' "$f" 2>/dev/null; then
-      return 0
-    fi
-  done
+  [ -d "$TARGET_DIR/.git" ] || return 0
 
-  # Does the PR-HEAD CHANGELOG have a non-empty `## Unreleased` section?
-  # Scan from the `## Unreleased` heading to the next `## ` heading for a
-  # list bullet (`- ` or `* `).
-  local has_bullet
-  has_bullet=$(awk '
-    /^## Unreleased[[:space:]]*$/ { inblk=1; next }
-    inblk && /^## / { inblk=0 }
-    inblk && /^[[:space:]]*[-*][[:space:]]/ { print "yes"; exit }
-  ' "$cl")
-  if [ "$has_bullet" = "yes" ]; then
-    return 0  # PASS — an Unreleased bullet is present
+  # The PR's commit range: from the merge base with origin/master when that ref
+  # is resolvable (a review checkout), else the same recent window
+  # `check_git_subject_length` uses, else the whole history (a short fixture).
+  local base range
+  base=$(git -C "$TARGET_DIR" merge-base HEAD origin/master 2>/dev/null || true)
+  if [ -n "$base" ]; then
+    range="$base..HEAD"
+  elif git -C "$TARGET_DIR" rev-parse --verify -q 'HEAD~10' >/dev/null 2>&1; then
+    range="HEAD~10..HEAD"
+  else
+    range="HEAD"
   fi
 
-  # FLAG — anchor at the `## Unreleased` line if present, else line 1.
-  local uline
-  uline=$(grep -nE '^## Unreleased' "$cl" 2>/dev/null | head -1 | cut -d: -f1 || true)
+  # Pass when any non-merge subject matches the changelog filter.
+  local subjects
+  subjects=$(git -C "$TARGET_DIR" log --no-merges --format='%s' "$range" 2>/dev/null || true)
+  if grep -qE '^(feat|fix|perf|revert)(\([^)]*\))?!?:[[:space:]]' <<< "$subjects"; then
+    return 0
+  fi
+
+  # Pass when a commit deliberately opts out with a `Changelog: skip` trailer.
+  local skips
+  skips=$(git -C "$TARGET_DIR" log --no-merges --format='%(trailers:key=Changelog,valueonly)' "$range" 2>/dev/null \
+    | grep -ciE '^[[:space:]]*skip[[:space:]]*$' || true)
+  [ "${skips:-0}" -gt 0 ] && return 0
+
   emit_finding \
     "agent-auditor" \
-    "changelog/unreleased-entry-required" \
+    "git-commit/conventional-subject-required" \
     "SHOULD" \
-    "$cl" \
-    "${uline:-1}" 0 \
+    "$TARGET_DIR/.git/COMMIT_EDITMSG" \
+    0 0 \
     "(no changelog entry)" \
-    "PR changes source but adds neither a '## Unreleased' bullet nor a changelog.d/<slug>.md fragment. In an autoRelease repo the release agent promotes '## Unreleased' post-merge; with no entry, no version ships. Add a conventional-prefixed bullet under '## Unreleased', or a fragment if the repo folds them. See docs/changelog-guide.md."
+    "PR changes source but no commit subject matches feat|fix|perf|revert and no commit carries a 'Changelog: skip' trailer. The release builds CHANGELOG.md from commit subjects, so a non-conventional subject ships no entry. Write the subject in conventional form (e.g. 'fix: …') or add a 'Changelog: skip' trailer. See docs/changelog-guide.md."
 }
 
 # ---------------------------------------------------------------------------
@@ -731,7 +727,7 @@ check_self_containment_no_revision_meta() {
 check_license_file_required
 check_readme_license_section
 check_changelog_preamble_frozen
-check_changelog_unreleased_entry_required
+check_commit_conventional_subject
 check_git_subject_length
 check_no_ai_attribution
 check_semver_tag

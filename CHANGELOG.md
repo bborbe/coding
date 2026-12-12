@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **the release builds its `## vX.Y.Z` section from the commit subjects since the last tag, so no PR edits a shared `## Unreleased` line.** `scripts/changelog-from-commits.py` reads `<last-tag>..HEAD`, keeps `feat`/`fix`/`perf`/`revert` subjects (dropping any commit with a `Changelog: skip` trailer), and groups one bullet per (PR, type) — a three-commit PR yields one bullet naming all three. `/coding:github-release` uses the generator instead of extracting `## Unreleased`; a repo that still carries a literal `## Unreleased` heading (or declares `changelog: hand-written`) keeps the old hand-written path until it drops the heading. The `changelog/unreleased-entry-required` gate is replaced by `git-commit/conventional-subject-required` (SHOULD): a source-changing PR passes when at least one non-merge commit subject matches the filter or a commit carries `Changelog: skip`. Two open PRs can no longer conflict on `CHANGELOG.md` by construction. Fixture tests: `scripts/tests/test-changelog-from-commits.sh`, `scripts/tests/test-commit-conventional-subject.sh`. Change set: `scripts/changelog-from-commits.py`, `scripts/rule-checks.sh`, `commands/github-release.md`, `docs/changelog-guide.md`, `rules/index.json`, `Makefile`, `CHANGELOG.md`.
+
 ## v0.69.0
 
 - feat: **the shared build script prints its own SHA-256 at startup.** Consumers fetch `hack/build-cluster.sh` from the default branch, so the revision is not pinned per repo — printing the file's hash is what makes a build log traceable to the exact script that produced it. The hash is computed with `sha256sum` where present and `shasum -a 256` otherwise, because `sha256sum` is not a macOS builtin and a bare `make` shell does not guarantee coreutils on `PATH`. Task: 81f18fc5-f22f-45b5-8dd3-1d20675bed77

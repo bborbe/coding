@@ -94,4 +94,22 @@ assert d["last_tag"] == "v2.0.0", "range must start at the last tag, got %r" % d
 assert d["bump"] == "patch", "only a fix present → patch, got %r" % d["bump"]
 PY
 
+# ---------------------------------------------------------------------------
+# Case 5: no tag — the whole history is read, no crash.
+# ---------------------------------------------------------------------------
+R3="$TMP/r3"
+mkdir -p "$R3"
+git_init "$R3"
+echo "a" > "$R3/a.txt"; git -C "$R3" add a.txt
+git -C "$R3" commit -qm "feat: the only commit"
+
+OUT3="$(python3 "$GEN" --repo "$R3" --format json)"
+python3 - "$OUT3" <<'PY' || fail "case 5 assertions"
+import json, sys
+d = json.loads(sys.argv[1])
+text = "\n".join(d["entries"])
+assert "feat: the only commit" in text, "no-tag repo must still read its history: %s" % text
+assert d["last_tag"] is None, "no tag → last_tag must be null, got %r" % d["last_tag"]
+PY
+
 echo "test-changelog-from-commits: PASS"

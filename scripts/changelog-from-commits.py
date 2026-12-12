@@ -235,6 +235,16 @@ def main(argv):
             print("not a git repository: %s" % args.repo, file=sys.stderr)
             return 1
         tag = args.last_tag if args.last_tag is not None else last_tag(args.repo)
+        # A caller may pass the `v0.0.0` fallback for a repo with no tags; an
+        # unresolvable range start is treated as "no tag" so the whole history
+        # is read rather than the run failing.
+        if tag is not None:
+            probe = subprocess.run(
+                ["git", "-C", args.repo, "rev-parse", "--verify", "-q", tag + "^{commit}"],
+                capture_output=True,
+            )
+            if probe.returncode != 0:
+                tag = None
         result = generate(args.repo, tag)
     except RuntimeError as exc:
         print(str(exc), file=sys.stderr)

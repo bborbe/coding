@@ -26,7 +26,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## v1.5.0
 
-- **feat** — a1b2c3d feat: Add SpecWatcher to monitor specs/ for approved status changes
+- **feat** — a1b2c3d feat: Add SpecWatcher to monitor the source tree for approved changes
 - **fix** — d4e5f6a fix: Remove stale Docker container before starting a new executor run
 
 ## v1.4.0
@@ -169,7 +169,7 @@ can drop them; they are not read by the release.
 ## Anti-Patterns
 
 ❌ `Add SpecWatcher` — no conventional prefix, so the release emits no entry
-✅ `feat: Add SpecWatcher to monitor specs/ for approved status changes`
+✅ `feat: Add SpecWatcher to monitor the source tree for approved changes`
 
 ❌ `feat: update go and deps` — wrong prefix (chore), and too vague
 ✅ `chore: Update Go from 1.25.5 to 1.26.0`

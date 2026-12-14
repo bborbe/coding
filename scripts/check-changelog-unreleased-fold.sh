@@ -20,8 +20,8 @@
 # THE VERDICT IS THE MERGE ITSELF, not a heading heuristic. `git merge-tree
 # --write-tree` computes the merge of the base branch into the PR head without
 # touching any working tree, and the check reads where each of the PR's new
-# `## Unreleased` bullets lands in the RESULT. A bullet that lands under a
-# released heading is the fold, named exactly, before it can happen.
+# bullets lands in the RESULT. A bullet that lands under a released heading whose
+# tag does not carry it is the fold, named exactly, before it can happen.
 #
 # A heading comparison alone would be wrong in the common, legitimate case: a
 # branch cut AFTER the release adds a fresh `## Unreleased` above `## vX.Y.Z`,
@@ -29,16 +29,32 @@
 # the bullet lands under `## Unreleased` in the result; a `head top is
 # ## Unreleased while base top is ## vX.Y.Z` test does not.
 #
-# SCOPE — the probe runs only when all three hold:
-#   1. the working tree's topmost heading is `## Unreleased`   (the branch has
-#      pending work at the top)
-#   2. the base branch's topmost heading is a released `## vX.Y.Z`  (a cut
-#      happened on the base side)
-#   3. the branch carries at least one `## Unreleased` bullet the base does not
-#      have anywhere in its changelog  (there is something to fold)
-# Outside that shape the merge cannot fold anything, and the check passes
-# without computing a merge at all — so an ordinary PR never pays for this and
-# never goes red on an unrelated conflict.
+# SCOPE — the probe runs only when the branch carries at least one bullet the
+# base does not have anywhere in its changelog. With no new bullet there is
+# nothing a merge could fold, and the check passes without computing a merge at
+# all. There is no heading-position condition: the verdict is where each new
+# bullet lands in the computed merge and whether that section's own tag already
+# carries it, so neither side's topmost heading can short-circuit the check.
+#
+# THE BRANCH'S TOPMOST HEADING WAS ONCE A SCOPE CONDITION, and that was the
+# defect this check first shipped with. A branch that has already merged the
+# release cut into itself carries the released heading at the top: its
+# `## Unreleased` was consumed by that merge, and the pending bullet now sits
+# under `## vX.Y.Z`. A topmost-heading gate reads that as "nothing pending" and
+# passes without computing anything — it passes on exactly the fold it exists to
+# catch. Measured 2026-12-14 on `bborbe/claude-supervisor#1654`: the merge folded
+# the liveness-oracle fix into `## v0.486.0`, and the guard printed "topmost
+# section is '## v0.486.0' — no pending section at the top to fold".
+#
+# The BASE's topmost heading is not a condition either, for the same reason one
+# step out: a base whose top is `## Unreleased` still carries released sections
+# below it, and a bullet the merge splices into one of those is the same fold.
+#
+# The candidates are therefore every bullet HEAD carries that the base does not
+# carry ANYWHERE. Where a candidate lands in the computed merge decides its
+# verdict, and a released heading is only a fold when that section's own tag does
+# not already carry the bullet: a bullet the tag's section carries is released
+# work being re-placed by an unfold repair, which is legitimate.
 #
 # An unanswerable question is a failure, never a pass: an unresolvable base ref
 # or a merge that conflicts in the changelog is reported as FAIL, because a
@@ -94,17 +110,14 @@ git rev-parse --verify --quiet "$HEAD_REF^{commit}" >/dev/null ||
 # Measured 2026-10-31 on `bborbe/claude-supervisor`: three of four probe branches
 # died with rc=141 before printing a single line.
 
-# Topmost `## ` heading of the changelog supplied on stdin.
-top_heading() {
-	awk '/^## / { print; exit }'
-}
-
-# Bullets under `## Unreleased`, stopping at the next `## ` heading.
-unreleased_bullets() {
-	awk '
-		$0 == "## Unreleased" { inside = 1; next }
+# Body of `## <heading>` on stdin, stopping at the next `## ` heading. Used to
+# read a tag's OWN section, so the "already shipped" verdict is taken from the
+# release the bullet claims rather than from the newest tag's snapshot.
+section() { # $1 = heading text without the leading "## "
+	awk -v want="$1" '
+		$0 == "## " want { inside = 1; next }
 		inside && /^## / { exit }
-		inside && /^- / { print }
+		inside { print }
 	'
 }
 
@@ -132,23 +145,16 @@ head_changelog=$(git show "$HEAD_REF:$CHANGELOG" 2>/dev/null) ||
 	die "'$HEAD_REF' does not carry $CHANGELOG — cannot tell what the branch has pending.
      An unanswered question is not a clean tree."
 
-head_top=$(top_heading <<<"$head_changelog")
-if [ "$head_top" != "## Unreleased" ]; then
-	echo "  changelog-unreleased-fold ok: topmost section is '${head_top:-none}' — no pending section at the top to fold"
-	exit 0
-fi
-
 base_changelog=$(git show "$BASE_REF:$CHANGELOG" 2>/dev/null) ||
 	die "'$BASE_REF' does not carry $CHANGELOG — cannot tell what the base has released.
      An unanswered question is not a clean tree."
 
-base_top=$(top_heading <<<"$base_changelog")
-if ! grep -qE '^## v[0-9]+\.[0-9]+\.[0-9]+$' <<<"$base_top"; then
-	echo "  changelog-unreleased-fold ok: base topmost section is '${base_top:-none}' — no release cut on the base side, so a merge unions the two sections"
-	exit 0
-fi
-
-head_bullets=$(unreleased_bullets <<<"$head_changelog")
+# Candidates are every bullet HEAD carries that the base does not carry ANYWHERE
+# — not only the bullets under a top `## Unreleased`. After a branch merges the
+# release cut into itself its `## Unreleased` is gone and the pending bullet sits
+# under the released heading; a top-heading scope gate would pass that without
+# looking at it (see SCOPE above).
+head_bullets=$(grep -E '^- ' <<<"$head_changelog" || true)
 new_bullets=$(
 	while IFS= read -r bullet; do
 		[ -n "$bullet" ] || continue
@@ -192,6 +198,7 @@ merged_changelog=$(git show "$merged_tree:$CHANGELOG" 2>/dev/null) || merged_cha
 
 folded=0
 missing=0
+shipped=0
 while IFS= read -r bullet; do
 	[ -n "$bullet" ] || continue
 	landed=$(sits_under "$bullet" <<<"$merged_changelog")
@@ -205,12 +212,31 @@ while IFS= read -r bullet; do
 		printf '         absent from the merged changelog — the merge would drop it\n' >&2
 		;;
 	*)
-		folded=$((folded + 1))
-		printf 'FOLDED: %s\n' "$bullet" >&2
-		printf '        would land under: %s\n' "$landed" >&2
-		printf '        %s is already released, and this branch was cut before that cut —\n' "$landed" >&2
-		printf '        the merge splices the bullet into the released section, which then\n' >&2
-		printf '        claims work its tag does not contain.\n' >&2
+		# A released heading. The verdict is whether THAT section's own tag
+		# already carries the bullet: a bullet the tag's section carries is
+		# released work being re-placed by an unfold repair, while a bullet it does
+		# not carry is pending work the merge is folding into a release that
+		# predates it. The candidate set already excludes every bullet the base
+		# carries anywhere, which is what keeps a re-placement from reading as an
+		# extra — the 2026-09-25 shape the post-merge guard had to solve.
+		ver=${landed#\#\# }
+		tag_changelog=$(git show "$ver:$CHANGELOG" 2>/dev/null) || tag_changelog=""
+		tag_section=""
+		if [ -n "$tag_changelog" ]; then
+			tag_section=$(section "$ver" <<<"$tag_changelog" || true)
+		fi
+		if grep -qxF -- "$bullet" <<<"$tag_section"; then
+			shipped=$((shipped + 1))
+			printf '  shipped: %s\n' "$bullet"
+			printf '           %s already carries it\n' "$ver"
+		else
+			folded=$((folded + 1))
+			printf 'FOLDED: %s\n' "$bullet" >&2
+			printf '        would land under: %s\n' "$landed" >&2
+			printf '        %s is already released, and this branch was cut before that cut —\n' "$landed" >&2
+			printf '        the merge splices the bullet into the released section, which then\n' >&2
+			printf '        claims work its tag does not contain.\n' >&2
+		fi
 		;;
 	esac
 done <<<"$new_bullets"
@@ -241,4 +267,8 @@ if [ "$folded" -gt 0 ] || [ "$missing" -gt 0 ]; then
 	exit 1
 fi
 
-echo "  changelog-unreleased-fold ok: $(printf '%s\n' "$new_bullets" | grep -c .) new bullet(s) land under ## Unreleased after merging $BASE_REF"
+if [ "$shipped" -gt 0 ]; then
+	echo "  changelog-unreleased-fold ok: $(printf '%s\n' "$new_bullets" | grep -c .) new bullet(s), $shipped already released in its own section after merging $BASE_REF"
+else
+	echo "  changelog-unreleased-fold ok: $(printf '%s\n' "$new_bullets" | grep -c .) new bullet(s) land under ## Unreleased after merging $BASE_REF"
+fi

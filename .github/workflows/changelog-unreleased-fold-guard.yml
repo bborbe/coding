@@ -10,9 +10,8 @@ name: Changelog Unreleased Fold Precheck
 #       # without it a PR retargeted to the guarded branch keeps a green check
 #       # computed against its old base, and the merge that can fold is never
 #       # prechecked. The title/body edits that also fire it are only cheap when
-#       # the branch carries nothing pending: the guard exits before computing a
-#       # merge unless the head's topmost heading is `## Unreleased` AND the
-#       # base's is a released `## vX.Y.Z`. A PR with pending work pays a full
+#       # the branch adds no bullet the base lacks: the guard exits before
+#       # computing a merge in that case. A PR with pending work pays a full
 #       # merge-tree on each edit, which is the cost of not missing a retarget.
 #       types: [opened, synchronize, reopened, edited]
 #   jobs:
@@ -41,7 +40,10 @@ name: Changelog Unreleased Fold Precheck
 # `git merge-tree` the same commit.
 #
 # fetch-depth: 0 because `git merge-tree` needs the common ancestor, and because
-# the base branch is fetched explicitly below.
+# the base branch is fetched explicitly below. fetch-tags: true because the
+# "already shipped" verdict reads a section's own tag — a bullet the target
+# section's tag carries is released work, not a fold. Without tags every bullet
+# under a released heading would read as folded.
 #
 # The guard *tool* ships from bborbe/coding; this file is only the wiring.
 
@@ -62,6 +64,7 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
+          fetch-tags: true
 
       - name: Check out the guard
         uses: actions/checkout@v4
@@ -76,7 +79,7 @@ jobs:
       - name: Fetch the base branch
         env:
           BASE_REF: ${{ github.base_ref }}
-        run: git fetch --no-tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
+        run: git fetch --tags origin "+refs/heads/${BASE_REF}:refs/remotes/origin/${BASE_REF}"
 
       # A WARNING, NOT A FAILURE. A blocking check must fail, and a failed run
       # mails the operator — measured 2026-11-02: 15 stale branches produced 15

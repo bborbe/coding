@@ -5,11 +5,17 @@
 # history, tags or network — which is why it can sit in `precommit` while the
 # guard target itself cannot (that one needs a real base ref).
 #
-# The cases cover the four verdict branches plus the escape regression: a bullet
+# The cases cover the verdict branches plus the escape regression: a bullet
 # carrying a literal backslash sequence must still be found in the merged
 # changelog. That one is the reason this file exists — `awk -v` unescapes its
 # value, so a bullet containing `\n` compared unequal and the guard reported a
 # false MISSING (bborbe/coding#184 review).
+#
+# Cases 6–8 cover the top-heading gate's removal: a branch that has already
+# merged the release cut carries the released heading at the top, and its pending
+# bullet must still be refused (6), its repaired form must pass (7), and a bullet
+# the target section's own tag already carries must be reported `shipped` rather
+# than folded (8).
 #
 # Exits 1 on any failure so CI catches verdict drift.
 
@@ -69,8 +75,12 @@ expect_contains() { # $1 = case, $2 = needle, $3 = output
 	esac
 }
 
-# --- case 1: out of scope — the branch's top heading is not `## Unreleased` ---
-r=$(repo out-of-scope)
+# --- case 1: no new bullet — nothing a merge could fold ---
+# The branch carries no bullet the base lacks, so the guard passes without
+# computing a merge. This used to be the "top heading is not ## Unreleased"
+# early exit; that gate is gone (see case 6), and this case now covers the
+# genuine empty-delta path.
+r=$(repo no-new-bullet)
 changelog "$r" <<'EOF'
 ## v1.0.0
 
@@ -78,8 +88,8 @@ changelog "$r" <<'EOF'
 EOF
 commit "$r" "release v1.0.0"
 out=$(run "$r" master)
-expect_rc "out-of-scope passes" 0 "$?" "$out"
-expect_contains "out-of-scope names the top section" "topmost section is '## v1.0.0'" "$out"
+expect_rc "no-new-bullet passes" 0 "$?" "$out"
+expect_contains "no-new-bullet names the empty delta" "adds no bullet the base lacks" "$out"
 
 # --- case 2: the fold — the branch's Unreleased was renamed on the base side ---
 r=$(repo fold)
@@ -276,6 +286,201 @@ commit "$r" "reword on the branch"
 out=$(run "$r" master)
 expect_rc "conflict fails closed" 1 "$?" "$out"
 expect_contains "conflict says the merge cannot be predicted" "cannot be predicted" "$out"
+
+# --- case 6: the branch already merged the release cut, so its top heading is
+# the released one and the pending bullet sits under it. This is the live
+# 2026-12-14 shape (`bborbe/claude-supervisor#1654`): the old top-heading gate
+# printed "no pending section at the top to fold" and passed without computing
+# anything. It must now be refused. ---
+r=$(repo fold-after-merge)
+changelog "$r" <<'EOF'
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "release v1.0.0"
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: pending one
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "add pending work"
+git -C "$r" branch branch
+changelog "$r" <<'EOF'
+## v1.1.0
+
+- feat: pending one
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "release v1.1.0"
+git -C "$r" switch -q branch
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: pending one
+- feat: pending two
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "add pending two"
+# The incident's own resolution: merge master, delete `## Unreleased`, fold the
+# bullet into the already-released section.
+git -C "$r" merge master >/dev/null 2>&1 || true
+changelog "$r" <<'EOF'
+## v1.1.0
+
+- feat: pending one
+- feat: pending two
+
+## v1.0.0
+
+- feat: released work
+EOF
+git -C "$r" add -A
+git -C "$r" commit -q -m "merge master, fold pending two into v1.1.0" || true
+out=$(run "$r" master)
+expect_rc "fold after merge fails" 1 "$?" "$out"
+expect_contains "fold after merge names the released section" "would land under: ## v1.1.0" "$out"
+expect_contains "fold after merge names the folded bullet" "FOLDED: - feat: pending two" "$out"
+
+# --- case 7: the same branch repaired — a fresh `## Unreleased` above the
+# released heading holding the pending bullet. The control that stops case 6
+# passing on a guard that always fails. ---
+r=$(repo fold-after-merge-repaired)
+changelog "$r" <<'EOF'
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "release v1.0.0"
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: pending one
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "add pending work"
+git -C "$r" branch branch
+changelog "$r" <<'EOF'
+## v1.1.0
+
+- feat: pending one
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "release v1.1.0"
+git -C "$r" switch -q branch
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: pending one
+- feat: pending two
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "add pending two"
+git -C "$r" merge master >/dev/null 2>&1 || true
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: pending two
+
+## v1.1.0
+
+- feat: pending one
+
+## v1.0.0
+
+- feat: released work
+EOF
+git -C "$r" add -A
+git -C "$r" commit -q -m "merge master, restore Unreleased" || true
+out=$(run "$r" master)
+expect_rc "repaired after merge passes" 0 "$?" "$out"
+expect_contains "repaired after merge reports pending" "land under ## Unreleased" "$out"
+
+# --- case 8: a bullet the target section's own tag already carries is released
+# work, not a fold — reported `shipped`, never flagged. The base has dropped the
+# bullet from `## v1.0.0` (a repair moved it out), so it is a candidate; the tag
+# still carries it there. ---
+r=$(repo shipped-bullet)
+changelog "$r" <<'EOF'
+## v1.0.0
+
+- feat: released work
+- feat: already shipped
+EOF
+commit "$r" "release v1.0.0"
+git -C "$r" tag v1.0.0
+changelog "$r" <<'EOF'
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "repair: move the shipped bullet out"
+git -C "$r" branch branch
+git -C "$r" switch -q branch
+changelog "$r" <<'EOF'
+## v1.0.0
+
+- feat: released work
+- feat: already shipped
+EOF
+commit "$r" "re-place the shipped bullet"
+out=$(run "$r" master)
+expect_rc "shipped bullet passes" 0 "$?" "$out"
+expect_contains "shipped bullet is reported shipped" "shipped: - feat: already shipped" "$out"
+case "$out" in
+*FOLDED*) no "shipped bullet is not flagged" "reported FOLDED" ;;
+*) ok "shipped bullet is not flagged" ;;
+esac
+
+# --- case 9: the base's top is `## Unreleased`, but a released section sits
+# below it and the branch's new bullet lands there. The old base-top gate passed
+# this ("no release cut on the base side"); the merge still folds. ---
+r=$(repo fold-below-unreleased-base)
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: base pending
+
+## v1.0.0
+
+- feat: released work
+EOF
+commit "$r" "base with an unreleased and a released section"
+git -C "$r" branch branch
+git -C "$r" switch -q branch
+changelog "$r" <<'EOF'
+## Unreleased
+
+- feat: base pending
+
+## v1.0.0
+
+- feat: released work
+- feat: branch pending
+EOF
+commit "$r" "misfile a bullet into the released section"
+out=$(run "$r" master)
+expect_rc "fold below an Unreleased base fails" 1 "$?" "$out"
+expect_contains "fold below an Unreleased base names the released section" "would land under: ## v1.0.0" "$out"
 
 printf '\n%d passed, %d failed\n' "$passed" "$failed"
 [ "$failed" -eq 0 ]

@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.71.1
 
 - fix: **`changelog-unreleased-fold` refuses a fold that lands under a heading whose tag does not carry the bullet, so it stops passing on exactly the fold it exists to catch.** The pre-check gated on the branch's topmost heading: a branch that had already merged a release cut carried the released heading at the top, so the guard printed "no pending section at the top to fold" and passed without computing anything — measured 2026-12-14 on `bborbe/claude-supervisor#1654`, where the merge folded the liveness-oracle fix into `## v0.486.0`. The heading gate is gone, and so is the base-top gate (a base whose top is `## Unreleased` still carries released sections below it). Candidates are now every bullet HEAD carries that the base does not carry anywhere; the verdict is where each lands in the computed merge, and a released heading is a fold only when that section's own tag does not already carry the bullet — a bullet the tag carries is released work being re-placed. The reusable workflow checks out with `fetch-tags: true` and fetches tags with the base, because the shipped verdict reads a section's own tag. Fixtures cover the fold-after-merge shape, its repaired control, a shipped bullet, and a fold below an `## Unreleased` base. Change set: `scripts/check-changelog-unreleased-fold.sh`, `scripts/tests/test-changelog-unreleased-fold.sh`, `.github/workflows/changelog-unreleased-fold-guard.yml`, `CHANGELOG.md`.
 

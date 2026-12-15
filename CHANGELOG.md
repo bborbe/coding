@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.71.2
 
 - docs: **the efficient-service guide states the `GOMEMLIMIT` live-heap floor.** § 3 Memory told a service to set the limit to 85–90% of the container limit and warned only about an OOM risk; it never said the limit must stay above the post-GC live set. A limit below that floor does not protect memory — it pins the pacer (`NextGC` clamps to `HeapAlloc`), and GC runs back-to-back. Measured on one daemon at a 190 MiB limit against a 211 MB live set: 44 collections/s, 67% of a 3.5-core burn, CPU 317–438%; the same process at 512 MiB ran at 8–11%. The new rule names the ≥ ~1.4× live-heap target, the measurement command, and the signature that identifies the regime, and says that when the floor conflicts with 85–90% of the container limit the live set is what must come down. Change set: `docs/go-efficient-service-guide.md`, `CHANGELOG.md`.
 

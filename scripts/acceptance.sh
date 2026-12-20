@@ -13,6 +13,9 @@
 #      findings from good YAMLs in the same dir
 #   5. Maintainability trigger boundary — the five maintainability rules are
 #      candidates for non-owned source files and for no language-owned file
+#   6. Rust dispatcher routing — .rs survives the early-exit gates, the
+#      whole-codebase walk and Step 2 detection, and a .rs diff selects the
+#      rust rules owned by rust-quality-assistant
 #
 # Wired into `make precommit` via Makefile target `check-acceptance`.
 # Exits 1 on any FAIL so CI catches dispatcher contract drift.
@@ -39,7 +42,7 @@ ACCEPTANCE_FAIL=0
 ok()   { ACCEPTANCE_PASS=$((ACCEPTANCE_PASS+1)); printf "  ✅ %s\n" "$1"; }
 fail() { ACCEPTANCE_FAIL=$((ACCEPTANCE_FAIL+1)); printf "  ❌ %s\n" "$1"; }
 
-echo "=== 1/8 Mode coverage ==="
+echo "=== 1/9 Mode coverage ==="
 
 # Short mode in both dispatcher commands must skip Step 4 entirely (no runner agent).
 if grep -qE "Short Mode.*No agents|Short Mode.*skip" commands/pr-review.md && \
@@ -86,7 +89,7 @@ else
   fail "Selector mode (default) routing missing from pr-review.md or local-review.md"
 fi
 
-echo "=== 2/8 Per-language routing ==="
+echo "=== 2/9 Per-language routing ==="
 
 # Full-mode per-owner dispatch block present — findings_by_owner feeds the dispatch set and
 # coding:<owner> agent prompts reference it. Per-owner dispatch lives in full mode only
@@ -124,7 +127,7 @@ else
   fail "cross-language owner leak: go→python=$go_python_leak, python→go=$python_go_leak"
 fi
 
-echo "=== 3/8 Context loading (Step 2.5 globs) ==="
+echo "=== 3/9 Context loading (Step 2.5 globs) ==="
 
 # Each canonical context-doc mapping must be referenced in both dispatcher commands.
 for mapping in "teamvault-conventions.md" "go-k8s-binary-conventions.md" "k8s-manifest-guide.md" "changelog-guide.md"; do
@@ -135,7 +138,7 @@ for mapping in "teamvault-conventions.md" "go-k8s-binary-conventions.md" "k8s-ma
   fi
 done
 
-echo "=== 4/8 Broken-YAML isolation ==="
+echo "=== 4/9 Broken-YAML isolation ==="
 
 # Construct a sandbox: one valid YAML + one syntactically broken YAML.
 # Verify ast-grep errors on the broken one but the valid one still surfaces findings.
@@ -172,7 +175,7 @@ else
   fail "good YAML emitted zero findings — broken YAML may be masking the others when run together"
 fi
 
-echo "=== 5/8 Selector mode contracts ==="
+echo "=== 5/9 Selector mode contracts ==="
 
 # (a) Both command files reference --selector token in Step 1 parse, the
 # short-circuit string, and the GUIDE_OK/GUIDE_MISSING fail-fast block.
@@ -321,7 +324,7 @@ else
   fail "selector dispatch: $missing_inputs of the four dispatch input labels missing from local-review.md"
 fi
 
-echo "=== 6/8 Self-containment script tier ==="
+echo "=== 6/9 Self-containment script tier ==="
 
 # The four rule ids are HARDCODED literals, never derived from the run's own
 # output: a derived expected set would still pass after a check silently stopped
@@ -353,7 +356,7 @@ else
   fail "self-containment clean fixture yielded $sc_clean_count finding(s) (want 0)"
 fi
 
-echo "=== 7/8 Review coverage contract ==="
+echo "=== 7/9 Review coverage contract ==="
 
 # The PR review's Step 5 report contract is asserted by LITERAL, never derived
 # from this run's own output: a derived expectation would still pass after the
@@ -374,7 +377,7 @@ for literal in \
   fi
 done
 
-echo "=== 8/8 Maintainability trigger boundary ==="
+echo "=== 8/9 Maintainability trigger boundary ==="
 
 # Simulates the Step 4b-i judgment-rule selector from commands/pr-review.md.
 # The per-pattern `any` is nested around a per-file `any` so a multi-file list is
@@ -384,7 +387,7 @@ echo "=== 8/8 Maintainability trigger boundary ==="
 # the nested form selects all five). That shipped-selector defect is a separate
 # follow-up; this assertion locks the trigger-boundary property, not the
 # selector implementation.
-maint_candidates() {
+judgment_candidates() {
   jq -r --arg files "$1" '
     [ .[] | select(.enforcement_type == "judgment") |
       select(
@@ -418,14 +421,14 @@ for rid in \
   maintainability/bandaid-fix \
   maintainability/speculative-abstraction \
   maintainability/naming-size-drift; do
-  if maint_candidates "$NON_OWNED_FILES" | grep -qxF "$rid maintainability-assistant"; then
+  if judgment_candidates "$NON_OWNED_FILES" | grep -qxF "$rid maintainability-assistant"; then
     ok "non-owned diff selects $rid"
   else
     fail "non-owned diff did not select $rid — a trigger is missing or mis-scoped"
   fi
 done
 
-if ! owned_out=$(maint_candidates "$OWNED_FILES"); then
+if ! owned_out=$(judgment_candidates "$OWNED_FILES"); then
   fail "owned-source selector simulation failed — cannot prove the trigger boundary"
 else
   owned_leak=$(printf '%s\n' "$owned_out" | grep -c '^maintainability/' || true)
@@ -434,6 +437,60 @@ else
   else
     fail "owned-source diff selected $owned_leak maintainability rule(s) — a trigger crossed the dedup boundary"
   fi
+fi
+
+echo "=== 9/9 Rust dispatcher routing ==="
+
+# A Rust-only diff must pass the early-exit gate in both dispatcher commands:
+# `.rs` in the extension list and `Cargo.toml` in the non-code match list.
+for cmd in commands/local-review.md commands/pr-review.md; do
+  early=$(grep -E '^\*\*Early exit\*\*' "$cmd" | head -1)
+  if [[ "$early" == *'.rs'* && "$early" == *'Cargo.toml'* ]]; then
+    ok "$cmd: early-exit gate includes .rs and Cargo.toml"
+  else
+    fail "$cmd: early-exit gate is missing .rs or Cargo.toml — a Rust-only diff exits before the funnel"
+  fi
+done
+
+# Whole-codebase walk keeps .rs and Cargo.toml files, and Step 2 detects Rust.
+walk_line=$(grep -E 'git ls-files \| grep -E' commands/code-review.md | head -1)
+if [[ "$walk_line" == *'|rs|'* && "$walk_line" == *'|toml)'* && "$walk_line" == *'Cargo\.toml'* ]]; then
+  ok "code-review.md file walk includes rs, toml and Cargo.toml"
+else
+  fail "code-review.md file walk is missing rs, toml or Cargo.toml — .rs files are dropped before the funnel"
+fi
+
+if grep -qE '^- \*\*Rust\*\*: .Cargo\.toml. exists$' commands/pr-review.md; then
+  ok "pr-review.md Step 2 project detection names Rust (Cargo.toml)"
+else
+  fail "pr-review.md Step 2 project detection does not name Rust (Cargo.toml)"
+fi
+
+# Step 4b-i selector: a Rust-only diff routes to the rust rules owned by
+# rust-quality-assistant; a non-Rust diff selects zero rust rules.
+RUST_FILES=$(printf '%s\n' "src/main.rs" "crates/core/lib.rs" "Cargo.toml")
+rust_out=$(judgment_candidates "$RUST_FILES")
+printf '%s\n' "$rust_out" > "$WORK/rust-out.txt"
+if grep -qxF 'rust/unsafe/safety-comment-required rust-quality-assistant' "$WORK/rust-out.txt"; then
+  ok "a .rs diff selects the rust rules routed to rust-quality-assistant"
+else
+  fail "a .rs diff did not select rust rules routed to rust-quality-assistant"
+fi
+rust_wrong_owner=$(grep '^rust/' "$WORK/rust-out.txt" | grep -vc ' rust-quality-assistant$' || true)
+if [ "$rust_wrong_owner" -eq 0 ]; then
+  ok "every selected rust rule is owned by rust-quality-assistant"
+else
+  fail "$rust_wrong_owner selected rust rule(s) are not owned by rust-quality-assistant"
+fi
+
+NON_RUST_FILES=$(printf '%s\n' "pkg/order.go" "app/main.py" "src/index.ts")
+non_rust_out=$(judgment_candidates "$NON_RUST_FILES")
+printf '%s\n' "$non_rust_out" > "$WORK/non-rust-out.txt"
+non_rust_leak=$(grep -c '^rust/' "$WORK/non-rust-out.txt" || true)
+if [ "$non_rust_leak" -eq 0 ]; then
+  ok "a non-Rust diff selects zero rust rules"
+else
+  fail "a non-Rust diff selected $non_rust_leak rust rule(s) — trigger is over-broad"
 fi
 
 echo ""

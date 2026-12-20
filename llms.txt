@@ -72,6 +72,9 @@
 - [Service Guide](docs/node-service-guide.md): Config, structured logging, health/readiness split, Prometheus metrics, graceful shutdown, express wiring, k8s couplings
 - [Makefile Commands](docs/node-makefile-commands.md): Build targets (npm ci, prettier, eslint, node --test, audit, trivy, tsc --noEmit)
 
+## Rust
+- [Quality Guide](docs/rust-quality-guide.md): Judgment-tier rules for error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, and persistence
+
 ## Development Workflows
 - [Git Commit](docs/git-commit-guide.md): Commit workflow, CHANGELOG, message format
 - [Git Workflow](docs/git-workflow.md): Branching strategy, PR process

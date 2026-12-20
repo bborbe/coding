@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- feat: **the coding review commands route Rust diffs to `rust-quality-assistant`.** `.rs` and `Cargo.toml` now pass the early-exit gates in `commands/local-review.md` and `commands/pr-review.md`; `commands/code-review.md` keeps `.rs`/`.toml`/`Cargo.toml` in its `git ls-files` walk; Step 2 project detection names Rust (`Cargo.toml`); `scripts/acceptance.sh` gains a Rust-routing section asserting the gates and that a `.rs` diff selects the rust rules owned by `rust-quality-assistant`. Change set: `commands/local-review.md`, `commands/pr-review.md`, `commands/code-review.md`, `scripts/acceptance.sh`, `CHANGELOG.md`.
+
 ## v0.72.0
 
 - feat(docs): **the rule base gains a Rust quality guide and owner agent.** `docs/rust-quality-guide.md` carries 6 judgment-tier `### RULE rust/...` blocks across the five families (errors and panics, ownership and API design, unsafe and FFI, concurrency and UI, persistence), each with `Owner: rust-quality-assistant`, `Enforcement: judgment`, `Trigger: **/*.rs`, and Bad/Good examples; `agents/rust-quality-assistant.md` is the owner agent; `rules/index.json` is rebuilt with the 6 entries. Registered in `README.md`, `llms.txt`, and the `CLAUDE.md` Doc ↔ Agent alignment table. Change set: `docs/rust-quality-guide.md`, `agents/rust-quality-assistant.md`, `rules/index.json`, `README.md`, `llms.txt`, `CLAUDE.md`, `CHANGELOG.md`.

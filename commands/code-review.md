@@ -39,7 +39,7 @@ Defaults are conservative — `selector` mode + Must Fix + Should Fix only — b
 Build the file-set the funnel processes:
 
 ```bash
-cd <directory> && git ls-files | grep -E '\.(go|py|js|mjs|cjs|ts|tsx|vue|md|yaml|yml|sh)$' > /tmp/code-review-filelist.txt
+cd <directory> && git ls-files | grep -E '\.(go|py|js|mjs|cjs|ts|tsx|vue|rs|md|yaml|yml|sh|toml)$|(^|/)Cargo\.toml$' > /tmp/code-review-filelist.txt
 ```
 
 Exclude vendored, installed, and generated trees:

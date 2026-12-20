@@ -92,3 +92,35 @@ snapshots:
       style: secondary
       start: 36
       end: 215
+  "use std::fs;\nuse std::thread;\n\nimpl eframe::App for OrderApp {\n    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {\n        thread::sleep(std::time::Duration::from_millis(10));\n        let bytes = fs::read_to_string(\"orders.json\").unwrap();\n    }\n}\n":
+    labels:
+    - source: thread::sleep(std::time::Duration::from_millis(10))
+      style: primary
+      start: 147
+      end: 198
+    - source: eframe::App
+      style: secondary
+      start: 36
+      end: 47
+    - source: |-
+        impl eframe::App for OrderApp {
+            fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+                thread::sleep(std::time::Duration::from_millis(10));
+                let bytes = fs::read_to_string("orders.json").unwrap();
+            }
+        }
+      style: secondary
+      start: 31
+      end: 271
+    - source: update
+      style: secondary
+      start: 70
+      end: 76
+    - source: |-
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+                thread::sleep(std::time::Duration::from_millis(10));
+                let bytes = fs::read_to_string("orders.json").unwrap();
+            }
+      style: secondary
+      start: 67
+      end: 269

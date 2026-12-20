@@ -10,8 +10,11 @@ rule:
   all:
     - any:
         - pattern: std::thread::sleep($$$ARGS)
+        - pattern: thread::sleep($$$ARGS)
         - pattern: std::fs::read($$$ARGS)
+        - pattern: fs::read($$$ARGS)
         - pattern: std::fs::read_to_string($$$ARGS)
+        - pattern: fs::read_to_string($$$ARGS)
     - inside:
         kind: function_item
         has:
@@ -33,7 +36,7 @@ rule:
           has:
             field: function
             kind: scoped_identifier
-            regex: '^std::thread::spawn$'
+            regex: '^(std::thread::spawn|thread::spawn)$'
 ignores:
   - "**/*_test.rs"
   - "**/*_tests.rs"

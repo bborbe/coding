@@ -15,6 +15,15 @@ valid:
         std::fs::write(&tmp, &bytes).and_then(|()| std::fs::rename(&tmp, path))?;
         Ok(())
     }
+  - |
+    fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
+        let bytes = serde_json::to_vec(doc)?;
+        let tmp = path.with_extension("json.tmp");
+        let file = std::fs::File::create(&tmp)?;
+        file.write_all(&bytes)?;
+        std::fs::rename(&tmp, path)?;
+        Ok(())
+    }
 invalid:
   - |
     fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
@@ -25,4 +34,23 @@ invalid:
   - |
     fn save_document(path: &Path) -> std::io::Result<std::fs::File> {
         std::fs::File::create(path)
+    }
+  - |
+    fn save_document(path: &Path, flag: bool) -> Result<(), SaveError> {
+        if flag {
+            std::fs::write(path, b"in place")?;
+        } else {
+            let tmp = path.with_extension("json.tmp");
+            std::fs::write(&tmp, b"atomic")?;
+            std::fs::rename(&tmp, path)?;
+        }
+        Ok(())
+    }
+  - |
+    use std::fs;
+
+    fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
+        let bytes = serde_json::to_vec(doc)?;
+        fs::write(path, bytes)?;
+        Ok(())
     }

@@ -9,9 +9,9 @@ message: |
 rule:
   any:
     - kind: attribute_item
-      regex: '^#!?\[\s*allow\s*\([^)]*\b(warnings|clippy::all)\b[^)]*\)\s*\]$'
+      regex: '^#!?\[\s*allow\s*\(\s*(?:[^)]*[,(]\s*)?(warnings|clippy::all)\s*(?:[),]|$)'
     - kind: inner_attribute_item
-      regex: '^#!?\[\s*allow\s*\([^)]*\b(warnings|clippy::all)\b[^)]*\)\s*\]$'
+      regex: '^#!?\[\s*allow\s*\(\s*(?:[^)]*[,(]\s*)?(warnings|clippy::all)\s*(?:[),]|$)'
 ignores:
   - "**/*_test.rs"
   - "**/*_tests.rs"

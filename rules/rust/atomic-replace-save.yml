@@ -7,30 +7,130 @@ message: |
   file and rename it into place (or use `NamedTempFile::persist`).
   See docs/rust-quality-guide.md (RULE rust/persistence/atomic-replace-save).
 rule:
-  all:
-    - any:
-        - pattern: std::fs::write($$$ARGS)
-        - pattern: std::fs::File::create($$$ARGS)
-    - not:
-        inside:
-          kind: block
-          stopBy: end
-          has:
-            stopBy: end
-            any:
-              - kind: call_expression
-                has:
-                  field: function
-                  kind: scoped_identifier
-                  regex: '^std::fs::rename$'
-              - kind: call_expression
-                has:
-                  field: function
-                  kind: field_expression
+  any:
+    - kind: expression_statement
+      has:
+        stopBy: end
+        any:
+          - pattern: std::fs::write($$$ARGS)
+          - pattern: fs::write($$$ARGS)
+          - pattern: std::fs::File::create($$$ARGS)
+          - pattern: File::create($$$ARGS)
+      not:
+        any:
+          - has:
+              stopBy: end
+              any:
+                - kind: call_expression
                   has:
-                    field: field
-                    kind: field_identifier
-                    regex: '^persist$'
+                    field: function
+                    kind: scoped_identifier
+                    regex: '^(std::fs::rename|fs::rename)$'
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: field_expression
+                    has:
+                      field: field
+                      kind: field_identifier
+                      regex: '^persist$'
+          - precedes:
+              kind: expression_statement
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: scoped_identifier
+                      regex: '^(std::fs::rename|fs::rename)$'
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: field_expression
+                      has:
+                        field: field
+                        kind: field_identifier
+                        regex: '^persist$'
+    - kind: let_declaration
+      has:
+        stopBy: end
+        any:
+          - pattern: std::fs::write($$$ARGS)
+          - pattern: fs::write($$$ARGS)
+          - pattern: std::fs::File::create($$$ARGS)
+          - pattern: File::create($$$ARGS)
+      not:
+        any:
+          - has:
+              stopBy: end
+              any:
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: scoped_identifier
+                    regex: '^(std::fs::rename|fs::rename)$'
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: field_expression
+                    has:
+                      field: field
+                      kind: field_identifier
+                      regex: '^persist$'
+          - precedes:
+              kind: expression_statement
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: scoped_identifier
+                      regex: '^(std::fs::rename|fs::rename)$'
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: field_expression
+                      has:
+                        field: field
+                        kind: field_identifier
+                        regex: '^persist$'
+    - kind: call_expression
+      any:
+        - pattern: std::fs::write($$$ARGS)
+        - pattern: fs::write($$$ARGS)
+        - pattern: std::fs::File::create($$$ARGS)
+        - pattern: File::create($$$ARGS)
+      not:
+        any:
+          - inside:
+              kind: expression_statement
+              stopBy: end
+          - inside:
+              kind: let_declaration
+              stopBy: end
+          - inside:
+              kind: call_expression
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: scoped_identifier
+                      regex: '^(std::fs::rename|fs::rename)$'
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: field_expression
+                      has:
+                        field: field
+                        kind: field_identifier
+                        regex: '^persist$'
 files:
   - "**/vault.rs"
   - "**/vaults.rs"

@@ -197,7 +197,7 @@ async fn save(&self, order: Order) -> Result<(), StoreError> {
 
 **Owner**: rust-quality-assistant
 **Applies when**: a UI frame handler (for example `eframe::App::update`) performs blocking I/O, `std::thread::sleep`, or long CPU work on the UI thread.
-**Enforcement**: `rules/rust/no-blocking-io-in-frame.yml` (mechanical first-pass flags `std::thread::sleep`, `std::fs::read`, and `std::fs::read_to_string` inside `eframe::App::{ui,update,logic}` unless inside a `std::thread::spawn` closure) + judgment — the agent reads frame-handler bodies and flags synchronous file or network I/O, sleeps, or unbounded loops on the UI thread; background work belongs on a worker thread or task whose result the frame polls.
+**Enforcement**: `rules/rust/no-blocking-io-in-frame.yml` (mechanical first-pass flags `std::thread::sleep`, `std::fs::read`, and `std::fs::read_to_string` inside `eframe::App::{ui,update,logic}` unless inside a `std::thread::spawn` closure) + judgment-tier LLM adjudication for each finding — the agent confirms the call runs on the UI thread rather than inside a worker thread or task; background work belongs on a worker thread or task whose result the frame polls.
 **Trigger**: **/*.rs
 **Why**: the frame loop runs on the UI thread every repaint, so blocking work there freezes the window; moving the work off the thread keeps the UI responsive.
 
@@ -239,7 +239,7 @@ impl eframe::App for OrderApp {
 
 **Owner**: rust-quality-assistant
 **Applies when**: a crate-level or item-level attribute is `allow(warnings)` or `allow(clippy::all)` (including variants with additional lints, e.g. `#[allow(warnings, dead_code)]`).
-**Enforcement**: `rules/rust/no-blanket-allow.yml` (mechanical first-pass flags `attribute_item` / `inner_attribute_item` nodes matching `allow(warnings)` or `allow(clippy::all)`).
+**Enforcement**: `rules/rust/no-blanket-allow.yml` (mechanical first-pass flags `attribute_item` / `inner_attribute_item` nodes whose `allow(...)` argument list contains `warnings` or `clippy::all` as a lint name).
 **Trigger**: **/*.rs
 **Why**: `allow(warnings)` and `allow(clippy::all)` silence every lint for the item or crate, hiding real defects; allow only the specific lint you need and explain why in a comment.
 
@@ -267,7 +267,7 @@ fn other(x: i32) {}
 
 **Owner**: rust-quality-assistant
 **Applies when**: a save path overwrites an existing user data file with `std::fs::write` or `File::create` in place instead of writing a sibling temp file and renaming it into place.
-**Enforcement**: `rules/rust/atomic-replace-save.yml` (mechanical first-pass flags `std::fs::write` / `std::fs::File::create` in save-caller files — scoped via `files:` to save-caller file names — without a `std::fs::rename` or `.persist(...)` in the enclosing block) + judgment — the agent identifies save callers and checks whether the write is a temp-file-then-rename or an in-place truncate.
+**Enforcement**: `rules/rust/atomic-replace-save.yml` (mechanical first-pass flags `std::fs::write` / `std::fs::File::create` in save-caller files — scoped via `files:` to save-caller file names — not followed by a `std::fs::rename` / `.persist(...)` in the same or the next statement) + judgment-tier LLM adjudication for each finding — the agent confirms the write targets user data rather than a temp file or cache.
 **Trigger**: **/*.rs
 **Why**: a crash or power loss mid-write truncates the user's only copy; writing a sibling temp file and renaming it into place makes the replace atomic on the same filesystem.
 

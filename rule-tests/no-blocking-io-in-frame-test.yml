@@ -20,6 +20,17 @@ valid:
         }
     }
   - |
+    use std::thread;
+
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            thread::spawn(move || {
+                let _ = std::fs::read_to_string("orders.json");
+            });
+            ctx.request_repaint();
+        }
+    }
+  - |
     impl eframe::App for OrderApp {
         fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
             self.other();
@@ -54,5 +65,15 @@ invalid:
     impl eframe::App for OrderApp {
         fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
             let bytes = std::fs::read("orders.json").unwrap();
+        }
+    }
+  - |
+    use std::fs;
+    use std::thread;
+
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            thread::sleep(std::time::Duration::from_millis(10));
+            let bytes = fs::read_to_string("orders.json").unwrap();
         }
     }

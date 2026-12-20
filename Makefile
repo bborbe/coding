@@ -1,7 +1,7 @@
 SHELL := /bin/bash
 
 .PHONY: precommit
-precommit: check-links check-changelog-fold test-changelog-unreleased-fold test-changelog-fold-stall test-changelog-from-commits test-commit-conventional-subject test-ast-grep-runner-truncation test-rule-checks-argv check-json check-index check-coverage check-acceptance check-rule-tests bench-test check-manifests
+precommit: check-links check-changelog-fold test-changelog-unreleased-fold test-changelog-fold-stall test-changelog-from-commits test-commit-conventional-subject test-ast-grep-runner-truncation test-rule-checks-argv check-json check-index check-coverage check-acceptance check-rule-tests check-rust-scan-fixtures bench-test check-manifests
 
 .PHONY: bench
 bench:
@@ -19,6 +19,10 @@ check-acceptance:
 .PHONY: check-rule-tests
 check-rule-tests:
 	@ast-grep test -c sgconfig.yml
+
+.PHONY: check-rust-scan-fixtures
+check-rust-scan-fixtures:
+	@bash scripts/check-rust-scan-fixtures.sh
 
 .PHONY: release-check
 release-check: precommit check-versions

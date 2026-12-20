@@ -18,24 +18,6 @@ snapshots:
       style: secondary
       start: 74
       end: 93
-  "use std::path::Path;\n\nfn borrow_lossy(p: &str) -> &Path {\n    Path::new(&p.to_string_lossy())\n}\n":
-    labels:
-    - source: Path::new(&p.to_string_lossy())
-      style: primary
-      start: 62
-      end: 93
-    - source: Path::new
-      style: secondary
-      start: 62
-      end: 71
-    - source: p.to_string_lossy()
-      style: secondary
-      start: 73
-      end: 92
-    - source: p.to_string_lossy()
-      style: secondary
-      start: 73
-      end: 92
   "use std::path::Path;\n\nfn borrow_path(p: &Path) -> &Path {\n    Path::new(p.to_string_lossy().as_ref())\n}\n":
     labels:
     - source: Path::new(p.to_string_lossy().as_ref())
@@ -72,21 +54,3 @@ snapshots:
       style: secondary
       start: 85
       end: 104
-  "use std::path::{Path, PathBuf};\n\nfn rebuild(p: &str) -> PathBuf {\n    PathBuf::from(p.to_string_lossy().into_owned())\n}\n":
-    labels:
-    - source: PathBuf::from(p.to_string_lossy().into_owned())
-      style: primary
-      start: 70
-      end: 117
-    - source: PathBuf::from
-      style: secondary
-      start: 70
-      end: 83
-    - source: p.to_string_lossy()
-      style: secondary
-      start: 84
-      end: 103
-    - source: p.to_string_lossy()
-      style: secondary
-      start: 84
-      end: 103

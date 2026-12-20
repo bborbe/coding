@@ -2413,6 +2413,84 @@
     ]
   },
   {
+    "anchor": "rust/concurrency/no-lock-across-await",
+    "applies_when": "a `Mutex` or `RwLock` guard from an `Arc<Mutex<_>>` / `Arc<RwLock<_>>` is held across an `.await`, blocking I/O, or a re-entrant lock of the same mutex.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent traces the guard's lifetime from `lock()` / `read()` / `write()` to drop and flags any span covering an `.await`, blocking call, or same-mutex re-lock.",
+    "enforcement_type": "judgment",
+    "id": "rust/concurrency/no-lock-across-await",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/errors/no-unwrap-in-fallible-path",
+    "applies_when": "`.unwrap()` or `.expect()` is called on a `Result`/`Option` whose failure is reachable from user input, the filesystem, the network, or another fallible call, rather than an invariant already proven at the call site.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent traces the expression's failure path and flags a panic that runtime or untrusted data can reach; an `expect` on a proven invariant (a literal `Some`, a freshly checked index) is not a finding.",
+    "enforcement_type": "judgment",
+    "id": "rust/errors/no-unwrap-in-fallible-path",
+    "level": "MUST",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/ownership/borrow-not-clone",
+    "applies_when": "a function clones a `String`, `Vec`, or other owned value only to pass it to a callee that reads it, or takes `&String` / `&Vec<T>` / `&PathBuf` where `&str` / `&[T]` / `&Path` would do.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent checks whether the clone is needed for ownership transfer or whether a borrow or slice satisfies the callee, and whether the parameter type is the borrow form.",
+    "enforcement_type": "judgment",
+    "id": "rust/ownership/borrow-not-clone",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/persistence/atomic-replace-save",
+    "applies_when": "a save path overwrites an existing user data file with `std::fs::write` or `File::create` in place instead of writing a sibling temp file and renaming it into place.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent identifies save callers and checks whether the write is a temp-file-then-rename or an in-place truncate.",
+    "enforcement_type": "judgment",
+    "id": "rust/persistence/atomic-replace-save",
+    "level": "MUST",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/ui/no-blocking-io-in-frame",
+    "applies_when": "a UI frame handler (for example `eframe::App::update`) performs blocking I/O, `std::thread::sleep`, or long CPU work on the UI thread.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent reads frame-handler bodies and flags synchronous file or network I/O, sleeps, or unbounded loops on the UI thread; background work belongs on a worker thread or task whose result the frame polls.",
+    "enforcement_type": "judgment",
+    "id": "rust/ui/no-blocking-io-in-frame",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/unsafe/safety-comment-required",
+    "applies_when": "an `unsafe` block, `unsafe fn`, or `unsafe impl` (including `unsafe impl Send` / `unsafe impl Sync`) appears without a `// SAFETY:` comment stating the invariant that makes it sound.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent inspects each `unsafe` item for a `// SAFETY:` comment naming the precondition and what upholds it; a comment that only asserts the block is safe is not a justification.",
+    "enforcement_type": "judgment",
+    "id": "rust/unsafe/safety-comment-required",
+    "level": "MUST",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
     "anchor": "self-containment/no-home-dir-paths",
     "applies_when": "a changed file carries a path rooted at the author's home directory — a tilde-rooted path or an absolute user-home path — so the path resolves only on the author's machine and never in the repo or a consumer's checkout.",
     "doc_path": "docs/self-containment-guide.md",

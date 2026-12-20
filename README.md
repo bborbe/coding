@@ -181,6 +181,12 @@ All guides live in [`docs/`](docs/) and can be read standalone without the plugi
 | [Service Guide](docs/node-service-guide.md) | Config, logging, health, metrics, shutdown, k8s couplings |
 | [Makefile Commands](docs/node-makefile-commands.md) | Build targets |
 
+### Rust
+
+| Guide | Description |
+|-------|-------------|
+| [Quality Guide](docs/rust-quality-guide.md) | Errors and panics, ownership and API design, unsafe and FFI, concurrency and UI, persistence |
+
 ### Workflows & Documentation
 
 | Guide | Description |
@@ -263,6 +269,7 @@ Agents are invoked by commands — you rarely call them directly. Each reads its
 | `shellcheck-assistant` | Shell script quality |
 | `python-quality-assistant` | Python code quality |
 | `node-quality-assistant` | Node.js service quality |
+| `rust-quality-assistant` | Rust code quality — errors, ownership, unsafe, concurrency, persistence |
 | `python-architecture-assistant` | Cross-module architecture, naive extractions, layering, boundaries |
 | `context7-library-checker` | Library API currency |
 | `go-test-writer-assistant` | Generate Go tests |

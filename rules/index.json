@@ -2439,6 +2439,19 @@
     ]
   },
   {
+    "anchor": "rust/lint/no-blanket-allow",
+    "applies_when": "a crate-level or item-level attribute is `allow(warnings)` or `allow(clippy::all)` (including variants with additional lints, e.g. `#[allow(warnings, dead_code)]`).",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "`rules/rust/no-blanket-allow.yml` (mechanical first-pass flags `attribute_item` / `inner_attribute_item` nodes matching `allow(warnings)` or `allow(clippy::all)`).",
+    "enforcement_type": "mechanical",
+    "id": "rust/lint/no-blanket-allow",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
     "anchor": "rust/ownership/borrow-not-clone",
     "applies_when": "a function clones a `String`, `Vec`, or other owned value only to pass it to a callee that reads it, or takes `&String` / `&Vec<T>` / `&PathBuf` where `&str` / `&[T]` / `&Path` would do.",
     "doc_path": "docs/rust-quality-guide.md",
@@ -2452,13 +2465,39 @@
     ]
   },
   {
+    "anchor": "rust/path/preserve-native-path",
+    "applies_when": "a path is rebuilt from a string with `to_string_lossy()` — for example `PathBuf::from(path.to_string_lossy().into_owned())` or `Path::new(path.to_string_lossy().as_ref())`.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "`rules/rust/preserve-native-path.yml` (mechanical first-pass flags `PathBuf::from` / `Path::new` calls whose arguments contain `to_string_lossy()`).",
+    "enforcement_type": "mechanical",
+    "id": "rust/path/preserve-native-path",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
     "anchor": "rust/persistence/atomic-replace-save",
     "applies_when": "a save path overwrites an existing user data file with `std::fs::write` or `File::create` in place instead of writing a sibling temp file and renaming it into place.",
     "doc_path": "docs/rust-quality-guide.md",
-    "enforcement": "judgment — the agent identifies save callers and checks whether the write is a temp-file-then-rename or an in-place truncate.",
-    "enforcement_type": "judgment",
+    "enforcement": "`rules/rust/atomic-replace-save.yml` (mechanical first-pass flags `std::fs::write` / `std::fs::File::create` in save-caller files — scoped via `files:` to save-caller file names — without a `std::fs::rename` or `.persist(...)` in the enclosing block) + judgment — the agent identifies save callers and checks whether the write is a temp-file-then-rename or an in-place truncate.",
+    "enforcement_type": "mechanical",
     "id": "rust/persistence/atomic-replace-save",
     "level": "MUST",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/process/check-exit-status",
+    "applies_when": "the `ExitStatus` returned by `Command::status()?` is discarded by an expression statement (`Command::new(...).status()?;` or `let _ = ...status()?;`) without checking `.success()`.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "`rules/rust/check-exit-status.yml` (mechanical first-pass flags `$CMD.status()?;` and `let _ = $CMD.status()?;` statements).",
+    "enforcement_type": "mechanical",
+    "id": "rust/process/check-exit-status",
+    "level": "SHOULD",
     "owner": "rust-quality-assistant",
     "trigger": [
       "**/*.rs"
@@ -2468,8 +2507,8 @@
     "anchor": "rust/ui/no-blocking-io-in-frame",
     "applies_when": "a UI frame handler (for example `eframe::App::update`) performs blocking I/O, `std::thread::sleep`, or long CPU work on the UI thread.",
     "doc_path": "docs/rust-quality-guide.md",
-    "enforcement": "judgment — the agent reads frame-handler bodies and flags synchronous file or network I/O, sleeps, or unbounded loops on the UI thread; background work belongs on a worker thread or task whose result the frame polls.",
-    "enforcement_type": "judgment",
+    "enforcement": "`rules/rust/no-blocking-io-in-frame.yml` (mechanical first-pass flags `std::thread::sleep`, `std::fs::read`, and `std::fs::read_to_string` inside `eframe::App::{ui,update,logic}` unless inside a `std::thread::spawn` closure) + judgment — the agent reads frame-handler bodies and flags synchronous file or network I/O, sleeps, or unbounded loops on the UI thread; background work belongs on a worker thread or task whose result the frame polls.",
+    "enforcement_type": "mechanical",
     "id": "rust/ui/no-blocking-io-in-frame",
     "level": "SHOULD",
     "owner": "rust-quality-assistant",

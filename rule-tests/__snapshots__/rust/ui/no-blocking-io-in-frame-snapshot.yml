@@ -1,0 +1,94 @@
+id: rust/ui/no-blocking-io-in-frame
+snapshots:
+  "impl eframe::App for OrderApp {\n    fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {\n        let bytes = std::fs::read(\"orders.json\").unwrap();\n    }\n}\n":
+    labels:
+    - source: std::fs::read("orders.json")
+      style: primary
+      start: 126
+      end: 154
+    - source: eframe::App
+      style: secondary
+      start: 5
+      end: 16
+    - source: |-
+        impl eframe::App for OrderApp {
+            fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+                let bytes = std::fs::read("orders.json").unwrap();
+            }
+        }
+      style: secondary
+      start: 0
+      end: 172
+    - source: logic
+      style: secondary
+      start: 39
+      end: 44
+    - source: |-
+        fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+                let bytes = std::fs::read("orders.json").unwrap();
+            }
+      style: secondary
+      start: 36
+      end: 170
+  "impl eframe::App for OrderApp {\n    fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {\n        std::thread::sleep(std::time::Duration::from_millis(10));\n    }\n}\n":
+    labels:
+    - source: std::thread::sleep(std::time::Duration::from_millis(10))
+      style: primary
+      start: 110
+      end: 166
+    - source: eframe::App
+      style: secondary
+      start: 5
+      end: 16
+    - source: |-
+        impl eframe::App for OrderApp {
+            fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+        }
+      style: secondary
+      start: 0
+      end: 175
+    - source: ui
+      style: secondary
+      start: 39
+      end: 41
+    - source: |-
+        fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+                std::thread::sleep(std::time::Duration::from_millis(10));
+            }
+      style: secondary
+      start: 36
+      end: 173
+  "impl eframe::App for OrderApp {\n    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {\n        self.orders = std::fs::read_to_string(\"orders.json\").unwrap();\n        ctx.request_repaint();\n    }\n}\n":
+    labels:
+    - source: std::fs::read_to_string("orders.json")
+      style: primary
+      start: 130
+      end: 168
+    - source: eframe::App
+      style: secondary
+      start: 5
+      end: 16
+    - source: |-
+        impl eframe::App for OrderApp {
+            fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+                self.orders = std::fs::read_to_string("orders.json").unwrap();
+                ctx.request_repaint();
+            }
+        }
+      style: secondary
+      start: 0
+      end: 217
+    - source: update
+      style: secondary
+      start: 39
+      end: 45
+    - source: |-
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+                self.orders = std::fs::read_to_string("orders.json").unwrap();
+                ctx.request_repaint();
+            }
+      style: secondary
+      start: 36
+      end: 215

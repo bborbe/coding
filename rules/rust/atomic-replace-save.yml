@@ -1,0 +1,51 @@
+id: rust/persistence/atomic-replace-save
+language: rust
+severity: error
+message: |
+  Writing user data in place with `std::fs::write` or `std::fs::File::create`
+  truncates the only copy; a crash mid-write loses it. Write a sibling temp
+  file and rename it into place (or use `NamedTempFile::persist`).
+  See docs/rust-quality-guide.md (RULE rust/persistence/atomic-replace-save).
+rule:
+  all:
+    - any:
+        - pattern: std::fs::write($$$ARGS)
+        - pattern: std::fs::File::create($$$ARGS)
+    - not:
+        inside:
+          kind: block
+          stopBy: end
+          has:
+            stopBy: end
+            any:
+              - kind: call_expression
+                has:
+                  field: function
+                  kind: scoped_identifier
+                  regex: '^std::fs::rename$'
+              - kind: call_expression
+                has:
+                  field: function
+                  kind: field_expression
+                  has:
+                    field: field
+                    kind: field_identifier
+                    regex: '^persist$'
+files:
+  - "**/vault.rs"
+  - "**/vaults.rs"
+  - "**/storage*.rs"
+  - "**/*_storage.rs"
+  - "**/persistence*.rs"
+  - "**/*_persistence.rs"
+  - "**/save*.rs"
+  - "**/*_save.rs"
+  - "**/store*.rs"
+  - "**/*_store.rs"
+ignores:
+  - "**/*_test.rs"
+  - "**/*_tests.rs"
+  - "tests/**"
+  - "**/tests/**"
+  - "target/**"
+  - "**/target/**"

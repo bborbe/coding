@@ -1,0 +1,43 @@
+id: rust/ui/no-blocking-io-in-frame
+language: rust
+severity: warning
+message: |
+  Blocking I/O or sleep inside an eframe frame handler freezes the UI thread
+  every repaint. Move the work to a worker thread or task and poll its result
+  from the frame.
+  See docs/rust-quality-guide.md (RULE rust/ui/no-blocking-io-in-frame).
+rule:
+  all:
+    - any:
+        - pattern: std::thread::sleep($$$ARGS)
+        - pattern: std::fs::read($$$ARGS)
+        - pattern: std::fs::read_to_string($$$ARGS)
+    - inside:
+        kind: function_item
+        has:
+          field: name
+          kind: identifier
+          regex: '^(ui|update|logic)$'
+        stopBy: end
+        inside:
+          kind: impl_item
+          has:
+            field: trait
+            kind: scoped_type_identifier
+            regex: '^eframe::App$'
+          stopBy: end
+    - not:
+        inside:
+          kind: call_expression
+          stopBy: end
+          has:
+            field: function
+            kind: scoped_identifier
+            regex: '^std::thread::spawn$'
+ignores:
+  - "**/*_test.rs"
+  - "**/*_tests.rs"
+  - "tests/**"
+  - "**/tests/**"
+  - "target/**"
+  - "**/target/**"

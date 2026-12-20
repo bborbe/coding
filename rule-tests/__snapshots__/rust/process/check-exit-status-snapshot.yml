@@ -1,0 +1,14 @@
+id: rust/process/check-exit-status
+snapshots:
+  "use std::process::Command;\n\nfn run() -> Result<(), Box<dyn std::error::Error>> {\n    Command::new(\"git\").status()?;\n    Ok(())\n}\n":
+    labels:
+    - source: Command::new("git").status()?;
+      style: primary
+      start: 85
+      end: 115
+  "use std::process::Command;\n\nfn run_discarded() -> Result<(), Box<dyn std::error::Error>> {\n    let _ = Command::new(\"git\").status()?;\n    Ok(())\n}\n":
+    labels:
+    - source: let _ = Command::new("git").status()?;
+      style: primary
+      start: 95
+      end: 133

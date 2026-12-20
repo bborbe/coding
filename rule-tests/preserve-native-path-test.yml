@@ -1,0 +1,35 @@
+id: rust/path/preserve-native-path
+valid:
+  - |
+    use std::path::{Path, PathBuf};
+
+    fn keep_native(p: &Path) -> PathBuf {
+        p.to_path_buf()
+    }
+
+    fn label(p: &Path) -> String {
+        p.to_string_lossy().into_owned()
+    }
+
+    fn parent_of(p: &Path) -> Option<&Path> {
+        p.parent()
+    }
+invalid:
+  - |
+    use std::path::{Path, PathBuf};
+
+    fn rebuild(p: &Path) -> PathBuf {
+        PathBuf::from(p.to_string_lossy().into_owned())
+    }
+  - |
+    use std::path::Path;
+
+    fn borrow_path(p: &Path) -> &Path {
+        Path::new(p.to_string_lossy().as_ref())
+    }
+  - |
+    use std::path::Path;
+
+    fn borrow_lossy(p: &Path) -> &Path {
+        Path::new(&p.to_string_lossy())
+    }

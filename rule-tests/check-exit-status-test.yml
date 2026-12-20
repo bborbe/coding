@@ -1,0 +1,36 @@
+id: rust/process/check-exit-status
+valid:
+  - |
+    use std::process::Command;
+
+    fn run() -> Result<(), Box<dyn std::error::Error>> {
+        let status = Command::new("git").status()?;
+        if !status.success() {
+            return Err("git failed".into());
+        }
+        Ok(())
+    }
+  - |
+    use std::process::Command;
+
+    fn run_checked() -> Result<(), Box<dyn std::error::Error>> {
+        if !Command::new("git").status()?.success() {
+            return Err("git failed".into());
+        }
+        Ok(())
+    }
+invalid:
+  - |
+    use std::process::Command;
+
+    fn run() -> Result<(), Box<dyn std::error::Error>> {
+        Command::new("git").status()?;
+        Ok(())
+    }
+  - |
+    use std::process::Command;
+
+    fn run_discarded() -> Result<(), Box<dyn std::error::Error>> {
+        let _ = Command::new("git").status()?;
+        Ok(())
+    }

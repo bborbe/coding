@@ -1,0 +1,37 @@
+id: rust/lint/no-blanket-allow
+valid:
+  - |
+    #[allow(dead_code)]
+    fn helper() {}
+
+    #[expect(unused_variables)]
+    fn other(x: i32) {}
+  - |
+    #[allow(unused_variables, dead_code)]
+    fn specific(x: i32) {}
+  - |
+    #[allow(foo::warnings)]
+    fn scoped_lint() {}
+
+    #[allow(clippy::all_extra)]
+    fn other_scoped_lint() {}
+invalid:
+  - |
+    #[allow(warnings)]
+    fn helper() {}
+  - |
+    #![allow(warnings)]
+
+    fn helper() {}
+  - |
+    #[allow(clippy::all)]
+    fn helper() {}
+  - |
+    #[allow(warnings, dead_code)]
+    fn helper() {}
+  - |
+    #[allow(dead_code, warnings)]
+    fn helper() {}
+  - |
+    #[allow(clippy::all, dead_code)]
+    fn helper() {}

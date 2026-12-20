@@ -1,0 +1,19 @@
+id: rust/process/check-exit-status
+language: rust
+severity: warning
+message: |
+  The `ExitStatus` returned by `.status()?` is discarded, so a non-zero exit
+  code is treated as success. Check `.success()` and return an error when the
+  command failed.
+  See docs/rust-quality-guide.md (RULE rust/process/check-exit-status).
+rule:
+  any:
+    - pattern: $CMD.status()?;
+    - pattern: let _ = $CMD.status()?;
+ignores:
+  - "**/*_test.rs"
+  - "**/*_tests.rs"
+  - "tests/**"
+  - "**/tests/**"
+  - "target/**"
+  - "**/target/**"

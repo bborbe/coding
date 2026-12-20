@@ -1,0 +1,21 @@
+id: rust/lint/no-blanket-allow
+language: rust
+severity: warning
+message: |
+  Blanket `allow(warnings)` / `allow(clippy::all)` silences every lint in the
+  item or crate, hiding real defects. Allow only the specific lint you need and
+  say why in a comment.
+  See docs/rust-quality-guide.md (RULE rust/lint/no-blanket-allow).
+rule:
+  any:
+    - kind: attribute_item
+      regex: '^#!?\[\s*allow\s*\(\s*(?:[^)]*[,(]\s*)?(warnings|clippy::all)\s*(?:[),]|$)'
+    - kind: inner_attribute_item
+      regex: '^#!?\[\s*allow\s*\(\s*(?:[^)]*[,(]\s*)?(warnings|clippy::all)\s*(?:[),]|$)'
+ignores:
+  - "**/*_test.rs"
+  - "**/*_tests.rs"
+  - "tests/**"
+  - "**/tests/**"
+  - "target/**"
+  - "**/target/**"

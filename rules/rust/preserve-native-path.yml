@@ -1,0 +1,27 @@
+id: rust/path/preserve-native-path
+language: rust
+severity: warning
+message: |
+  Do not rebuild a path from `to_string_lossy()`: the lossy conversion replaces
+  non-UTF-8 bytes with U+FFFD, so the rebuilt path no longer names the same
+  file. Keep the original `Path`/`PathBuf` and borrow it instead.
+  See docs/rust-quality-guide.md (RULE rust/path/preserve-native-path).
+rule:
+  all:
+    - kind: call_expression
+    - has:
+        field: function
+        kind: scoped_identifier
+        regex: '^(PathBuf::from|Path::new)$'
+    - has:
+        field: arguments
+        has:
+          stopBy: end
+          pattern: $P.to_string_lossy()
+ignores:
+  - "**/*_test.rs"
+  - "**/*_tests.rs"
+  - "tests/**"
+  - "**/tests/**"
+  - "target/**"
+  - "**/target/**"

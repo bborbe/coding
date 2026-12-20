@@ -1,0 +1,38 @@
+id: rust/persistence/atomic-replace-save
+snapshots:
+  "fn save_document(path: &Path) -> std::io::Result<std::fs::File> {\n    std::fs::File::create(path)\n}\n":
+    labels:
+    - source: std::fs::File::create(path)
+      style: primary
+      start: 70
+      end: 97
+  "fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {\n    let bytes = serde_json::to_vec(doc)?;\n    std::fs::write(path, bytes)?;\n    Ok(())\n}\n":
+    labels:
+    - source: std::fs::write(path, bytes)?;
+      style: primary
+      start: 119
+      end: 148
+    - source: std::fs::write(path, bytes)
+      style: secondary
+      start: 119
+      end: 146
+  "fn save_document(path: &Path, flag: bool) -> Result<(), SaveError> {\n    if flag {\n        std::fs::write(path, b\"in place\")?;\n    } else {\n        let tmp = path.with_extension(\"json.tmp\");\n        std::fs::write(&tmp, b\"atomic\")?;\n        std::fs::rename(&tmp, path)?;\n    }\n    Ok(())\n}\n":
+    labels:
+    - source: std::fs::write(path, b"in place")?;
+      style: primary
+      start: 91
+      end: 126
+    - source: std::fs::write(path, b"in place")
+      style: secondary
+      start: 91
+      end: 124
+  "use std::fs;\n\nfn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {\n    let bytes = serde_json::to_vec(doc)?;\n    fs::write(path, bytes)?;\n    Ok(())\n}\n":
+    labels:
+    - source: fs::write(path, bytes)?;
+      style: primary
+      start: 133
+      end: 157
+    - source: fs::write(path, bytes)
+      style: secondary
+      start: 133
+      end: 155

@@ -1,6 +1,6 @@
 # Rust Quality Guide
 
-Judgment-tier review rules for Rust code: error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, and module and persistence patterns. Formatting and lint stay with Cargo tooling (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`); this guide adds the review depth those tools do not cover.
+Review rules for Rust code: error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, and module and persistence patterns. Mechanical rules are enforced by ast-grep YAML under `rules/rust/`; the remaining rules are judgment-tier. Formatting and lint stay with Cargo tooling (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`); this guide adds the review depth those tools do not cover.
 
 ## Rules
 
@@ -61,6 +61,75 @@ fn total_price(items: &[OrderItem]) -> u64 {
 
 fn format_label(name: &str) -> String {
     format!("Order: {name}")
+}
+```
+
+### RULE rust/path/preserve-native-path (SHOULD)
+
+**Owner**: rust-quality-assistant
+**Applies when**: a path is rebuilt from a string with `to_string_lossy()` — for example `PathBuf::from(path.to_string_lossy().into_owned())` or `Path::new(path.to_string_lossy().as_ref())`.
+**Enforcement**: `rules/rust/preserve-native-path.yml` (mechanical first-pass flags `PathBuf::from` / `Path::new` calls whose arguments contain `to_string_lossy()`).
+**Trigger**: **/*.rs
+**Why**: `to_string_lossy()` replaces non-UTF-8 bytes with U+FFFD, so the rebuilt path no longer names the same file; keeping the original `Path`/`PathBuf` and borrowing it preserves the exact OS path.
+
+#### Bad
+
+```rust
+use std::path::{Path, PathBuf};
+
+fn rebuild(p: &Path) -> PathBuf {
+    PathBuf::from(p.to_string_lossy().into_owned())
+}
+
+fn borrow_path(p: &Path) -> &Path {
+    Path::new(p.to_string_lossy().as_ref())
+}
+```
+
+#### Good
+
+```rust
+use std::path::{Path, PathBuf};
+
+fn keep_native(p: &Path) -> PathBuf {
+    p.to_path_buf()
+}
+
+fn parent_of(p: &Path) -> Option<&Path> {
+    p.parent()
+}
+```
+
+### RULE rust/process/check-exit-status (SHOULD)
+
+**Owner**: rust-quality-assistant
+**Applies when**: the `ExitStatus` returned by `Command::status()?` is discarded by an expression statement (`Command::new(...).status()?;` or `let _ = ...status()?;`) without checking `.success()`.
+**Enforcement**: `rules/rust/check-exit-status.yml` (mechanical first-pass flags `$CMD.status()?;` and `let _ = $CMD.status()?;` statements).
+**Trigger**: **/*.rs
+**Why**: `.status()?` only reports whether the command could be spawned; a non-zero exit code is still `Ok(status)`, so discarding the value treats a failed command as success.
+
+#### Bad
+
+```rust
+use std::process::Command;
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    Command::new("git").status()?;
+    Ok(())
+}
+```
+
+#### Good
+
+```rust
+use std::process::Command;
+
+fn run() -> Result<(), Box<dyn std::error::Error>> {
+    let status = Command::new("git").status()?;
+    if !status.success() {
+        return Err("git failed".into());
+    }
+    Ok(())
 }
 ```
 
@@ -128,7 +197,7 @@ async fn save(&self, order: Order) -> Result<(), StoreError> {
 
 **Owner**: rust-quality-assistant
 **Applies when**: a UI frame handler (for example `eframe::App::update`) performs blocking I/O, `std::thread::sleep`, or long CPU work on the UI thread.
-**Enforcement**: judgment — the agent reads frame-handler bodies and flags synchronous file or network I/O, sleeps, or unbounded loops on the UI thread; background work belongs on a worker thread or task whose result the frame polls.
+**Enforcement**: `rules/rust/no-blocking-io-in-frame.yml` (mechanical first-pass flags `std::thread::sleep`, `std::fs::read`, and `std::fs::read_to_string` inside `eframe::App::{ui,update,logic}` unless inside a `std::thread::spawn` closure) + judgment-tier LLM adjudication for each finding — the agent confirms the call runs on the UI thread rather than inside a worker thread or task; background work belongs on a worker thread or task whose result the frame polls.
 **Trigger**: **/*.rs
 **Why**: the frame loop runs on the UI thread every repaint, so blocking work there freezes the window; moving the work off the thread keeps the UI responsive.
 
@@ -166,11 +235,39 @@ impl eframe::App for OrderApp {
 }
 ```
 
+### RULE rust/lint/no-blanket-allow (SHOULD)
+
+**Owner**: rust-quality-assistant
+**Applies when**: a crate-level or item-level attribute is `allow(warnings)` or `allow(clippy::all)` (including variants with additional lints, e.g. `#[allow(warnings, dead_code)]`).
+**Enforcement**: `rules/rust/no-blanket-allow.yml` (mechanical first-pass flags `attribute_item` / `inner_attribute_item` nodes whose `allow(...)` argument list contains `warnings` or `clippy::all` as a lint name).
+**Trigger**: **/*.rs
+**Why**: `allow(warnings)` and `allow(clippy::all)` silence every lint for the item or crate, hiding real defects; allow only the specific lint you need and explain why in a comment.
+
+#### Bad
+
+```rust
+#[allow(warnings)]
+fn helper() {}
+
+#[allow(clippy::all)]
+fn other() {}
+```
+
+#### Good
+
+```rust
+#[allow(dead_code)]
+fn helper() {}
+
+#[expect(unused_variables)]
+fn other(x: i32) {}
+```
+
 ### RULE rust/persistence/atomic-replace-save (MUST)
 
 **Owner**: rust-quality-assistant
 **Applies when**: a save path overwrites an existing user data file with `std::fs::write` or `File::create` in place instead of writing a sibling temp file and renaming it into place.
-**Enforcement**: judgment — the agent identifies save callers and checks whether the write is a temp-file-then-rename or an in-place truncate.
+**Enforcement**: `rules/rust/atomic-replace-save.yml` (mechanical first-pass flags `std::fs::write` / `std::fs::File::create` in save-caller files — scoped via `files:` to save-caller file names — not followed by a `std::fs::rename` / `.persist(...)` in the same or the next statement) + judgment-tier LLM adjudication for each finding — the agent confirms the write targets user data rather than a temp file or cache.
 **Trigger**: **/*.rs
 **Why**: a crash or power loss mid-write truncates the user's only copy; writing a sibling temp file and renaming it into place makes the replace atomic on the same filesystem.
 
@@ -200,6 +297,9 @@ fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
 
 - **Swallowing a panic path with `unwrap()`** — reaching for `unwrap()` on I/O, parsing, or user input turns a recoverable error into a crash; use `?` with context.
 - **Cloning to satisfy a read-only parameter** — clone only when ownership must transfer; otherwise borrow or slice.
+- **Rebuilding a path from `to_string_lossy()`** — the lossy conversion mangles non-UTF-8 bytes; keep the original `Path`/`PathBuf` and borrow it.
+- **Discarding `ExitStatus`** — `.status()?;` treats a non-zero exit as success; check `.success()` and return an error.
+- **Blanket `allow(warnings)` / `allow(clippy::all)`** — silences every lint in the item or crate; allow only the specific lint with a comment.
 - **Unsafe without a stated invariant** — an `unsafe` block or `unsafe impl Send`/`Sync` with no `// SAFETY:` comment is an unproven claim.
 - **Holding a lock across `.await`** — narrow the critical section so no guard survives an await point or blocking call.
 - **Blocking work on the UI thread** — file reads, network calls, and sleeps belong off the frame handler.

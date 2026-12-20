@@ -1,0 +1,151 @@
+id: rust/persistence/atomic-replace-save
+language: rust
+severity: error
+message: |
+  Writing user data in place with `std::fs::write` or `std::fs::File::create`
+  truncates the only copy; a crash mid-write loses it. Write a sibling temp
+  file and rename it into place (or use `NamedTempFile::persist`).
+  See docs/rust-quality-guide.md (RULE rust/persistence/atomic-replace-save).
+rule:
+  any:
+    - kind: expression_statement
+      has:
+        stopBy: end
+        any:
+          - pattern: std::fs::write($$$ARGS)
+          - pattern: fs::write($$$ARGS)
+          - pattern: std::fs::File::create($$$ARGS)
+          - pattern: File::create($$$ARGS)
+      not:
+        any:
+          - has:
+              stopBy: end
+              any:
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: scoped_identifier
+                    regex: '^(std::fs::rename|fs::rename)$'
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: field_expression
+                    has:
+                      field: field
+                      kind: field_identifier
+                      regex: '^persist$'
+          - precedes:
+              kind: expression_statement
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: scoped_identifier
+                      regex: '^(std::fs::rename|fs::rename)$'
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: field_expression
+                      has:
+                        field: field
+                        kind: field_identifier
+                        regex: '^persist$'
+    - kind: let_declaration
+      has:
+        stopBy: end
+        any:
+          - pattern: std::fs::write($$$ARGS)
+          - pattern: fs::write($$$ARGS)
+          - pattern: std::fs::File::create($$$ARGS)
+          - pattern: File::create($$$ARGS)
+      not:
+        any:
+          - has:
+              stopBy: end
+              any:
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: scoped_identifier
+                    regex: '^(std::fs::rename|fs::rename)$'
+                - kind: call_expression
+                  has:
+                    field: function
+                    kind: field_expression
+                    has:
+                      field: field
+                      kind: field_identifier
+                      regex: '^persist$'
+          - precedes:
+              kind: expression_statement
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: scoped_identifier
+                      regex: '^(std::fs::rename|fs::rename)$'
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: field_expression
+                      has:
+                        field: field
+                        kind: field_identifier
+                        regex: '^persist$'
+    - kind: call_expression
+      any:
+        - pattern: std::fs::write($$$ARGS)
+        - pattern: fs::write($$$ARGS)
+        - pattern: std::fs::File::create($$$ARGS)
+        - pattern: File::create($$$ARGS)
+      not:
+        any:
+          - inside:
+              kind: expression_statement
+              stopBy: end
+          - inside:
+              kind: let_declaration
+              stopBy: end
+          - inside:
+              kind: call_expression
+              stopBy: end
+              has:
+                stopBy: end
+                any:
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: scoped_identifier
+                      regex: '^(std::fs::rename|fs::rename)$'
+                  - kind: call_expression
+                    has:
+                      field: function
+                      kind: field_expression
+                      has:
+                        field: field
+                        kind: field_identifier
+                        regex: '^persist$'
+files:
+  - "**/vault.rs"
+  - "**/vaults.rs"
+  - "**/storage*.rs"
+  - "**/*_storage.rs"
+  - "**/persistence*.rs"
+  - "**/*_persistence.rs"
+  - "**/save*.rs"
+  - "**/*_save.rs"
+  - "**/store*.rs"
+  - "**/*_store.rs"
+ignores:
+  - "**/*_test.rs"
+  - "**/*_tests.rs"
+  - "tests/**"
+  - "**/tests/**"
+  - "target/**"
+  - "**/target/**"

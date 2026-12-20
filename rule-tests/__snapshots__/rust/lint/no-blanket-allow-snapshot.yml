@@ -1,0 +1,38 @@
+id: rust/lint/no-blanket-allow
+snapshots:
+  "#![allow(warnings)]\n\nfn helper() {}\n":
+    labels:
+    - source: "#![allow(warnings)]"
+      style: primary
+      start: 0
+      end: 19
+  "#[allow(clippy::all)]\nfn helper() {}\n":
+    labels:
+    - source: "#[allow(clippy::all)]"
+      style: primary
+      start: 0
+      end: 21
+  "#[allow(clippy::all, dead_code)]\nfn helper() {}\n":
+    labels:
+    - source: "#[allow(clippy::all, dead_code)]"
+      style: primary
+      start: 0
+      end: 32
+  "#[allow(dead_code, warnings)]\nfn helper() {}\n":
+    labels:
+    - source: "#[allow(dead_code, warnings)]"
+      style: primary
+      start: 0
+      end: 29
+  "#[allow(warnings)]\nfn helper() {}\n":
+    labels:
+    - source: "#[allow(warnings)]"
+      style: primary
+      start: 0
+      end: 18
+  "#[allow(warnings, dead_code)]\nfn helper() {}\n":
+    labels:
+    - source: "#[allow(warnings, dead_code)]"
+      style: primary
+      start: 0
+      end: 29

@@ -1,0 +1,56 @@
+id: rust/path/preserve-native-path
+snapshots:
+  "use std::path::Path;\n\nfn borrow_lossy(p: &Path) -> &Path {\n    Path::new(&p.to_string_lossy())\n}\n":
+    labels:
+    - source: Path::new(&p.to_string_lossy())
+      style: primary
+      start: 63
+      end: 94
+    - source: Path::new
+      style: secondary
+      start: 63
+      end: 72
+    - source: p.to_string_lossy()
+      style: secondary
+      start: 74
+      end: 93
+    - source: p.to_string_lossy()
+      style: secondary
+      start: 74
+      end: 93
+  "use std::path::Path;\n\nfn borrow_path(p: &Path) -> &Path {\n    Path::new(p.to_string_lossy().as_ref())\n}\n":
+    labels:
+    - source: Path::new(p.to_string_lossy().as_ref())
+      style: primary
+      start: 62
+      end: 101
+    - source: Path::new
+      style: secondary
+      start: 62
+      end: 71
+    - source: p.to_string_lossy()
+      style: secondary
+      start: 72
+      end: 91
+    - source: p.to_string_lossy()
+      style: secondary
+      start: 72
+      end: 91
+  "use std::path::{Path, PathBuf};\n\nfn rebuild(p: &Path) -> PathBuf {\n    PathBuf::from(p.to_string_lossy().into_owned())\n}\n":
+    labels:
+    - source: PathBuf::from(p.to_string_lossy().into_owned())
+      style: primary
+      start: 71
+      end: 118
+    - source: PathBuf::from
+      style: secondary
+      start: 71
+      end: 84
+    - source: p.to_string_lossy()
+      style: secondary
+      start: 85
+      end: 104
+    - source: p.to_string_lossy()
+      style: secondary
+      start: 85
+      end: 104

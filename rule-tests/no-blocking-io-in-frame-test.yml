@@ -1,0 +1,79 @@
+id: rust/ui/no-blocking-io-in-frame
+valid:
+  - |
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            if self.orders.is_none() && self.loader.is_none() {
+                let (tx, rx) = std::sync::mpsc::channel();
+                std::thread::spawn(move || {
+                    let _ = tx.send(std::fs::read_to_string("orders.json"));
+                });
+                self.loader = Some(rx);
+            }
+            if let Some(rx) = &self.loader {
+                if let Ok(body) = rx.try_recv() {
+                    self.orders = Some(body);
+                    self.loader = None;
+                }
+            }
+            ctx.request_repaint();
+        }
+    }
+  - |
+    use std::thread;
+
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            thread::spawn(move || {
+                let _ = std::fs::read_to_string("orders.json");
+            });
+            ctx.request_repaint();
+        }
+    }
+  - |
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            self.other();
+            ctx.request_repaint();
+        }
+
+        fn other(&mut self) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+  - |
+    impl Worker for OrderApp {
+        fn update(&mut self) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+    }
+invalid:
+  - |
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            self.orders = std::fs::read_to_string("orders.json").unwrap();
+            ctx.request_repaint();
+        }
+    }
+  - |
+    impl eframe::App for OrderApp {
+        fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+    }
+  - |
+    impl eframe::App for OrderApp {
+        fn logic(&mut self, ctx: &egui::Context, frame: &mut eframe::Frame) {
+            let bytes = std::fs::read("orders.json").unwrap();
+        }
+    }
+  - |
+    use std::fs;
+    use std::thread;
+
+    impl eframe::App for OrderApp {
+        fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+            thread::sleep(std::time::Duration::from_millis(10));
+            let bytes = fs::read_to_string("orders.json").unwrap();
+        }
+    }

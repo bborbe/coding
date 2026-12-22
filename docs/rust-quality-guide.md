@@ -1,6 +1,6 @@
 # Rust Quality Guide
 
-Review rules for Rust code: error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, and module and persistence patterns. Mechanical rules are enforced by ast-grep YAML under `rules/rust/`; the remaining rules are judgment-tier. Formatting and lint stay with Cargo tooling (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`); this guide adds the review depth those tools do not cover.
+Review rules for Rust code: error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, UI state restoration, input validation, ordering, path confinement, and module and persistence patterns. Mechanical rules are enforced by ast-grep YAML under `rules/rust/`; the remaining rules are judgment-tier. Formatting and lint stay with Cargo tooling (`cargo fmt --all -- --check`, `cargo clippy --all-targets -- -D warnings`); this guide adds the review depth those tools do not cover.
 
 ## Rules
 
@@ -35,10 +35,10 @@ fn load_config(path: &Path) -> Result<Config, ConfigError> {
 ### RULE rust/ownership/borrow-not-clone (SHOULD)
 
 **Owner**: rust-quality-assistant
-**Applies when**: a function clones a `String`, `Vec`, or other owned value only to pass it to a callee that reads it, or takes `&String` / `&Vec<T>` / `&PathBuf` where `&str` / `&[T]` / `&Path` would do.
-**Enforcement**: judgment — the agent checks whether the clone is needed for ownership transfer or whether a borrow or slice satisfies the callee, and whether the parameter type is the borrow form.
+**Applies when**: a function clones a `String`, `Vec`, or other owned value only to pass it to a callee that reads it, copies a large shared value (a big buffer, collection, or document) instead of borrowing it or sharing it behind an `Arc`, or takes `&String` / `&Vec<T>` / `&PathBuf` where `&str` / `&[T]` / `&Path` would do.
+**Enforcement**: judgment — the agent checks whether the clone is needed for ownership transfer or whether a borrow or slice satisfies the callee, whether a large shared value is copied rather than borrowed or shared behind `Arc`, and whether the parameter type is the borrow form.
 **Trigger**: **/*.rs
-**Why**: cloning at the boundary copies data that is only read, and `&String` / `&Vec<T>` force every caller into an owned allocation; borrowing or slicing makes the call site cheaper and states the ownership intent.
+**Why**: cloning at the boundary copies data that is only read, and `&String` / `&Vec<T>` force every caller into an owned allocation; copying a large shared value is the same mistake at scale — the copy is paid on every call and silently doubles memory. Borrowing, slicing, or sharing behind an `Arc` makes the call site cheaper and states the ownership intent.
 
 #### Bad
 
@@ -49,6 +49,11 @@ fn total_price(items: &Vec<OrderItem>) -> u64 {
 
 fn format_label(name: &String) -> String {
     format!("Order: {}", name.clone())
+}
+
+fn apply(order: &Order) {
+    let items = order.items.clone(); // copies the whole shared collection per call
+    process(&items);
 }
 ```
 
@@ -61,6 +66,10 @@ fn total_price(items: &[OrderItem]) -> u64 {
 
 fn format_label(name: &str) -> String {
     format!("Order: {name}")
+}
+
+fn apply(order: &Order) {
+    process(&order.items);
 }
 ```
 
@@ -293,6 +302,187 @@ fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
 }
 ```
 
+### RULE rust/state/recheck-state-on-background-result (SHOULD)
+
+**Owner**: rust-quality-assistant
+**Applies when**: a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open item, or current mode — including a completion or fallback handler that reopens or restores an item the user closed or replaced while the work ran, or an operation enabled before background work completes that reads state the background work has not yet populated.
+**Enforcement**: judgment — the agent traces where a background result is received, including the fallback branch taken when the work finishes, and flags an unconditional apply when the user could have changed the relevant state while the work ran; the apply must re-check the current state and discard or redirect a result that no longer matches.
+**Trigger**: **/*.rs
+**Why**: background work runs while the user keeps interacting; applying a completed result without re-checking what the user is doing now overwrites a newer selection, discards unsaved edits, or moves focus the user already left.
+
+#### Bad
+
+```rust
+fn on_profile_loaded(&mut self, profile: Profile) {
+    self.profile = profile;
+    self.editor_name = self.profile.name.clone(); // overwrites what the user typed
+}
+```
+
+#### Good
+
+```rust
+fn on_profile_loaded(&mut self, profile: Profile) {
+    self.profile = profile;
+    if !self.editor_dirty {
+        self.editor_name = self.profile.name.clone();
+    }
+}
+```
+
+### RULE rust/state/restore-full-state-on-cancel (SHOULD)
+
+**Owner**: rust-quality-assistant
+**Applies when**: a cancelled or failed operation restores part of the earlier state — for example an order form restores its items but not its discount or currency, or a boolean mode flag captured before the operation is not restored on the error or cancel branch — or a cancelled worker publishes a partial result.
+**Enforcement**: judgment — the agent compares every field saved before an operation (including a mode or flag captured by the caller) with what cancel or failure restores, and checks that no cancelled worker sends a partial result to the receiver.
+**Trigger**: **/*.rs
+**Why**: a partial restore leaves the model in a state the user never asked for (the old items with the new discount), and a partial result from a cancelled worker is applied as if the work had completed.
+
+#### Bad
+
+```rust
+fn cancel_checkout(&mut self) {
+    self.items = self.previous_items.clone(); // discount and currency are lost
+}
+```
+
+#### Good
+
+```rust
+fn cancel_checkout(&mut self) {
+    self.items = self.previous_items.clone();
+    self.discount = self.previous_discount;
+    self.currency = self.previous_currency;
+}
+```
+
+### RULE rust/input/checked-arithmetic (MUST)
+
+**Owner**: rust-quality-assistant
+**Applies when**: index, size, or quantity arithmetic on untrusted input (user input, file, network) uses unchecked operators (`+`, `-`, `*`) that can overflow, underflow, or panic.
+**Enforcement**: judgment — the agent checks whether the operands can come from untrusted input and whether the arithmetic uses checked, saturating, or overflow-checked forms with an error path.
+**Trigger**: **/*.rs
+**Why**: an unchecked add, subtract, or multiply on a value the user supplies panics in debug builds and wraps in release builds, silently producing a wrong total, index, or quantity.
+
+#### Bad
+
+```rust
+let total = order.quantity * order.unit_price;
+let remaining = order.total - order.paid;
+```
+
+#### Good
+
+```rust
+let total = order
+    .quantity
+    .checked_mul(order.unit_price)
+    .ok_or(OrderError::Overflow)?;
+let remaining = order
+    .total
+    .checked_sub(order.paid)
+    .ok_or(OrderError::Overflow)?;
+```
+
+### RULE rust/input/limit-parse-size-and-nesting (MUST)
+
+**Owner**: rust-quality-assistant
+**Applies when**: untrusted input (user input, file, network) is parsed without a limit on its size, token count, or nesting depth.
+**Enforcement**: judgment — the agent checks that the parser caps input length, token count, and recursion or nesting depth, and returns an error rather than recursing or allocating without bound.
+**Trigger**: **/*.rs
+**Why**: unbounded size, token count, or nesting turns a malformed or hostile input into stack overflow, memory exhaustion, or an unresponsive process.
+
+#### Bad
+
+```rust
+fn parse_filter(input: &str) -> Result<Filter, FilterError> {
+    let tokens = tokenize(input);
+    parse_group(&tokens, 0) // no length cap, no depth cap
+}
+```
+
+#### Good
+
+```rust
+const MAX_FILTER_BYTES: usize = 16 * 1024;
+const MAX_DEPTH: usize = 32;
+
+fn parse_filter(input: &str) -> Result<Filter, FilterError> {
+    if input.len() > MAX_FILTER_BYTES {
+        return Err(FilterError::TooLarge);
+    }
+    let tokens = tokenize(input)?;
+    parse_group(&tokens, 0, MAX_DEPTH)
+}
+```
+
+### RULE rust/ordering/total-order-comparator (SHOULD)
+
+**Owner**: rust-quality-assistant
+**Applies when**: a sort comparator (or `Ord` / `PartialOrd` implementation) can return inconsistent results across mixed types or values — for example a comparator that depends on which value comes first, so the ordering is not a total order.
+**Enforcement**: judgment — the agent checks that the comparator is antisymmetric, transitive, and consistent for every pair of inputs, including mixed types and equal values; a comparator that depends on the input order is not a total order.
+**Trigger**: **/*.rs
+**Why**: a comparator that is not a consistent total order makes sort results depend on the input order and can violate the invariants `sort` relies on.
+
+#### Bad
+
+```rust
+fn compare(a: &OrderKey, b: &OrderKey) -> Ordering {
+    match (a, b) {
+        (OrderKey::Number(x), OrderKey::Number(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
+        (OrderKey::Label(x), OrderKey::Label(y)) => x.cmp(y),
+        // cross-type compares as text: Number(9) == Label("9"), Number(9) < Number(10),
+        // but Number(10) < Label("9") — not transitive
+        (OrderKey::Number(x), OrderKey::Label(t)) => x.to_string().cmp(t),
+        (OrderKey::Label(t), OrderKey::Number(x)) => t.cmp(&x.to_string()),
+    }
+}
+```
+
+#### Good
+
+```rust
+fn compare(a: &OrderKey, b: &OrderKey) -> Ordering {
+    a.rank().cmp(&b.rank()).then_with(|| match (a, b) {
+        (OrderKey::Number(x), OrderKey::Number(y)) => x.total_cmp(y),
+        (OrderKey::Label(x), OrderKey::Label(y)) => x.cmp(y),
+        _ => Ordering::Equal,
+    })
+}
+```
+
+### RULE rust/path/confine-resolved-path-to-root (MUST)
+
+**Owner**: rust-quality-assistant
+**Applies when**: a path derived from untrusted input (link target, URI, path parameter) is resolved — including `..`, absolute paths, and symlinks — and used without checking that it stays inside the intended root.
+**Enforcement**: judgment — the agent checks that a user-supplied path is resolved (canonicalized where possible) and then verified to stay inside the root, failing closed when it cannot be resolved.
+**Trigger**: **/*.rs
+**Why**: a path that is joined and used without a confinement check lets `..`, an absolute path, or a symlink escape the root and read or write a file outside it; a path that cannot be resolved must be rejected, not accepted.
+
+#### Bad
+
+```rust
+fn resolve(root: &Path, target: &str) -> PathBuf {
+    root.join(target) // `../secret` escapes the root
+}
+```
+
+#### Good
+
+```rust
+fn resolve(root: &Path, target: &str) -> Result<PathBuf, PathError> {
+    let root = root.canonicalize().map_err(|_| PathError::Unresolvable)?;
+    let path = root
+        .join(target)
+        .canonicalize()
+        .map_err(|_| PathError::Unresolvable)?;
+    if !path.starts_with(&root) {
+        return Err(PathError::EscapesRoot);
+    }
+    Ok(path)
+}
+```
+
 ## Antipatterns
 
 - **Swallowing a panic path with `unwrap()`** — reaching for `unwrap()` on I/O, parsing, or user input turns a recoverable error into a crash; use `?` with context.
@@ -304,6 +494,12 @@ fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
 - **Holding a lock across `.await`** — narrow the critical section so no guard survives an await point or blocking call.
 - **Blocking work on the UI thread** — file reads, network calls, and sleeps belong off the frame handler.
 - **In-place file overwrite** — write a sibling temp file and rename; a direct overwrite can leave the file truncated after a crash.
+- **Applying a background result without re-checking state** — re-check the user's current selection or mode before applying a completed background result.
+- **Partial state restore on cancel or failure** — restore every field saved before the operation, not part of them, and never publish a partial result from a cancelled worker.
+- **Unchecked arithmetic on untrusted input** — use checked, saturating, or overflow-checked arithmetic with an error path.
+- **Unbounded parsing** — cap input size, token count, and nesting depth when parsing untrusted input.
+- **Non-total-order comparator** — a comparator must be antisymmetric, transitive, and consistent for every pair, including mixed types.
+- **Unconfined resolved path** — resolve a path and verify it stays inside its root; fail closed when it cannot be resolved.
 
 ## Related
 

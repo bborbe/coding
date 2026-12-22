@@ -304,7 +304,7 @@ Use XML tags inside agents when the agent has strong constraints, multiple sub-m
 ## File Organization
 
 ```
-~/Documents/workspaces/<plugin>/
+$HOME/code/<plugin>/
 ├── commands/         # slash commands (thin wrappers)
 │   └── <name>.md
 ├── agents/           # agents (the knowledge)

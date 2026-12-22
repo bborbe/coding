@@ -83,7 +83,7 @@ Identical to `/coding:pr-review` Step 4.0 — verify `ast-grep` is available. Fa
 ```bash
 RUNNER="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh"
 [ -x "$RUNNER" ] || RUNNER="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/coding/scripts/ast-grep-runner.sh"
-[ -x "$RUNNER" ] || RUNNER="$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh"
+[ -x "$RUNNER" ] || RUNNER="$HOME/code/coding/scripts/ast-grep-runner.sh"
 "$RUNNER" <directory> $(cat /tmp/code-review-filelist.txt | tr '\n' ' ') > /tmp/code-review-findings.json
 ```
 

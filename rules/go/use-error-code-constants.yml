@@ -13,7 +13,7 @@ message: |
   (RULE go-json-error-handler/use-error-code-constants).
 rule:
   # libhttp signatures (verified against
-  # ~/Documents/workspaces/http/http_error-handler.go):
+  # $HOME/code/http/http_error-handler.go):
   #   WrapWithCode(err error, code string, statusCode int)              — code is arg #2
   #   WrapWithDetails(err error, code string, statusCode int, details)  — code is arg #2
   # `NewJSONError` is NOT a real libhttp function (the doc text mis-named

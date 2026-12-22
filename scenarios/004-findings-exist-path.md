@@ -28,10 +28,10 @@ All 5 violations now fire after the no-fmt-errorf YAML's structural rewrite (was
 ## Action
 
 - [ ] Step 4.0 preflight (mirrors `commands/pr-review.md`): `(command -v ast-grep >/dev/null 2>&1 || command -v sg >/dev/null 2>&1) || exit 1; echo "preflight ok"`
-- [ ] Step 4a: run `scripts/ast-grep-runner.sh "$WORK" pkg/scenarios-test-fixture/violations.go` (diff-scoped to the single changed file); resolve runner path via `${CLAUDE_PLUGIN_ROOT:-...}` falling back to `$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh`; capture output to `/tmp/scen004-findings.json`:
+- [ ] Step 4a: run `scripts/ast-grep-runner.sh "$WORK" pkg/scenarios-test-fixture/violations.go` (diff-scoped to the single changed file); resolve runner path via `${CLAUDE_PLUGIN_ROOT:-...}` falling back to `$HOME/code/coding/scripts/ast-grep-runner.sh`; capture output to `/tmp/scen004-findings.json`:
   ```bash
   RUNNER="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh"
-  [ -x "$RUNNER" ] || RUNNER="$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh"
+  [ -x "$RUNNER" ] || RUNNER="$HOME/code/coding/scripts/ast-grep-runner.sh"
   "$RUNNER" "$WORK" "$WORK/pkg/scenarios-test-fixture/violations.go" > /tmp/scen004-findings.json
   echo $? > /tmp/scen004-ag-exit
   ```
@@ -47,14 +47,14 @@ All 5 violations now fire after the no-fmt-errorf YAML's structural rewrite (was
 - [ ] Citation check (every finding's rule_id in index):
   ```bash
   CODING_ROOT="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}"
-  [ -f "$CODING_ROOT/rules/index.json" ] || CODING_ROOT="$HOME/Documents/workspaces/coding"
+  [ -f "$CODING_ROOT/rules/index.json" ] || CODING_ROOT="$HOME/code/coding"
   jq -r '.findings_by_owner | to_entries[] | .value[] | .rule_id' /tmp/scen004-findings.json | sort -u > /tmp/scen004-rules.txt
   comm -23 /tmp/scen004-rules.txt <(jq -r '.[].id' "$CODING_ROOT/rules/index.json" | sort) > /tmp/scen004-hallucinated.txt
   ```
 - [ ] Agent-presence check (every owner key has a matching agents/<owner>.md):
   ```bash
   CODING_ROOT="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}"
-  [ -d "$CODING_ROOT/agents" ] || CODING_ROOT="$HOME/Documents/workspaces/coding"
+  [ -d "$CODING_ROOT/agents" ] || CODING_ROOT="$HOME/code/coding"
   jq -r '.findings_by_owner | keys[]' /tmp/scen004-findings.json | while read owner; do
     test -f "$CODING_ROOT/agents/$owner.md" && echo "$owner: AGENT_PRESENT" || echo "$owner: AGENT_MISSING"
   done > /tmp/scen004-agent-presence

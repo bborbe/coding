@@ -102,7 +102,7 @@ Run `scripts/ast-grep-runner.sh` (deterministic — covers ast-grep YAMLs AND sc
 ```bash
 RUNNER="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh"
 [ -x "$RUNNER" ] || RUNNER="${CLAUDE_CONFIG_DIR:-$HOME/.claude}/plugins/marketplaces/coding/scripts/ast-grep-runner.sh"
-[ -x "$RUNNER" ] || RUNNER="$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh"
+[ -x "$RUNNER" ] || RUNNER="$HOME/code/coding/scripts/ast-grep-runner.sh"
 "$RUNNER" <directory> <changed files, space-separated> > /tmp/local-review-findings.json
 ```
 

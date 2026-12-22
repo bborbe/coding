@@ -2453,7 +2453,7 @@
   },
   {
     "anchor": "rust/input/checked-arithmetic",
-    "applies_when": "duration, date, index, or size arithmetic on untrusted input (user query, file, network) uses unchecked operators (`+`, `-`, `*`) that can overflow, underflow, or panic.",
+    "applies_when": "index, size, or quantity arithmetic on untrusted input (user input, file, network) uses unchecked operators (`+`, `-`, `*`) that can overflow, underflow, or panic.",
     "doc_path": "docs/rust-quality-guide.md",
     "enforcement": "judgment — the agent checks whether the operands can come from untrusted input and whether the arithmetic uses checked, saturating, or overflow-checked forms with an error path.",
     "enforcement_type": "judgment",
@@ -2466,7 +2466,7 @@
   },
   {
     "anchor": "rust/input/limit-parse-size-and-nesting",
-    "applies_when": "untrusted input (user query, file, network) is parsed without a limit on its size, token count, or nesting depth.",
+    "applies_when": "untrusted input (user input, file, network) is parsed without a limit on its size, token count, or nesting depth.",
     "doc_path": "docs/rust-quality-guide.md",
     "enforcement": "judgment — the agent checks that the parser caps input length, token count, and recursion or nesting depth, and returns an error rather than recursing or allocating without bound.",
     "enforcement_type": "judgment",
@@ -2518,7 +2518,7 @@
   },
   {
     "anchor": "rust/path/confine-resolved-path-to-root",
-    "applies_when": "a path derived from untrusted input (link target, URI, query) is resolved — including `..`, absolute paths, and symlinks — and used without checking that it stays inside the intended root.",
+    "applies_when": "a path derived from untrusted input (link target, URI, path parameter) is resolved — including `..`, absolute paths, and symlinks — and used without checking that it stays inside the intended root.",
     "doc_path": "docs/rust-quality-guide.md",
     "enforcement": "judgment — the agent checks that a user-supplied path is resolved (canonicalized where possible) and then verified to stay inside the root, failing closed when it cannot be resolved.",
     "enforcement_type": "judgment",
@@ -2570,7 +2570,7 @@
   },
   {
     "anchor": "rust/state/recheck-state-on-background-result",
-    "applies_when": "a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open document, active tab, or current mode.",
+    "applies_when": "a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open item, or current mode.",
     "doc_path": "docs/rust-quality-guide.md",
     "enforcement": "judgment — the agent traces where a background result is received and flags an unconditional apply when the user could have changed the relevant state while the work ran; the apply must re-check the current state and discard or redirect a result that no longer matches.",
     "enforcement_type": "judgment",
@@ -2583,7 +2583,7 @@
   },
   {
     "anchor": "rust/state/restore-full-state-on-cancel",
-    "applies_when": "a cancelled or failed operation restores part of the earlier state — for example the active root is restored but its open mode, selection, or scroll position is not — or a cancelled worker publishes a partial result.",
+    "applies_when": "a cancelled or failed operation restores part of the earlier state — for example an order form restores its items but not its discount or currency — or a cancelled worker publishes a partial result.",
     "doc_path": "docs/rust-quality-guide.md",
     "enforcement": "judgment — the agent compares the state saved before an operation with what cancel or failure restores, and checks that no cancelled worker sends a partial result to the receiver.",
     "enforcement_type": "judgment",

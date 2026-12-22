@@ -55,9 +55,9 @@ Check the four shapes:
 #### Bad
 
 ```python
-def test_order_names_sorted(orders):
-    names = sorted(order.name for order in orders)
-    assert names == ["Zoe", "Ada", "Mia"]  # sorted actual vs unsorted expectation — can never match
+def test_order_names_normalized(users):
+    names = [user.display_name.strip().lower() for user in users]
+    assert names == ["Ada Lovelace"]  # normalized actual vs capitalized expectation — can never match
 
 def test_missing_fixture(order_repo):
     # fixture has no Order with id 999, so both sides are misses
@@ -66,10 +66,10 @@ def test_missing_fixture(order_repo):
 
 ```rust
 #[test]
-fn opening_order_while_loading() {
-    wait_until_loading_finished(); // behaviour under test only runs while loading
-    open_order("order");
-    assert!(app.order_is_open());
+fn retry_button_after_sync() {
+    wait_until_sync_finished(); // the retry path only exists while syncing
+    click_retry();
+    assert!(app.order_is_retrying());
 }
 ```
 
@@ -81,9 +81,9 @@ grep -q "widget" "$output" || true
 #### Good
 
 ```python
-def test_order_names_sorted(orders):
-    names = sorted(order.name for order in orders)
-    assert names == ["Ada", "Mia", "Zoe"]
+def test_order_names_normalized(users):
+    names = [user.display_name.strip().lower() for user in users]
+    assert names == ["ada lovelace"]
 
 def test_missing_fixture(order_repo):
     order = order_repo.find(999)
@@ -92,11 +92,11 @@ def test_missing_fixture(order_repo):
 
 ```rust
 #[test]
-fn opening_order_while_loading() {
-    open_order("order");
-    assert!(app.order_is_open());
-    wait_until_loading_finished();
-    assert!(app.order_is_open());
+fn retry_button_after_sync() {
+    click_retry();
+    assert!(app.order_is_retrying());
+    wait_until_sync_finished();
+    assert!(app.order_is_retrying());
 }
 ```
 

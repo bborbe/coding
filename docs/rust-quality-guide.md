@@ -305,85 +305,89 @@ fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
 ### RULE rust/state/recheck-state-on-background-result (SHOULD)
 
 **Owner**: rust-quality-assistant
-**Applies when**: a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open document, active tab, or current mode.
+**Applies when**: a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open item, or current mode.
 **Enforcement**: judgment — the agent traces where a background result is received and flags an unconditional apply when the user could have changed the relevant state while the work ran; the apply must re-check the current state and discard or redirect a result that no longer matches.
 **Trigger**: **/*.rs
-**Why**: background work runs while the user keeps interacting; applying a completed result without re-checking what the user is doing now reopens a closed item, overwrites a newer selection, or moves focus the user already left.
+**Why**: background work runs while the user keeps interacting; applying a completed result without re-checking what the user is doing now overwrites a newer selection, discards unsaved edits, or moves focus the user already left.
 
 #### Bad
 
 ```rust
-fn on_search_finished(&mut self, results: Vec<Order>) {
-    self.selected_order = results.first().map(|order| order.id);
-    self.open_order(self.selected_order);
+fn on_profile_loaded(&mut self, profile: Profile) {
+    self.profile = profile;
+    self.editor_name = self.profile.name.clone(); // overwrites what the user typed
 }
 ```
 
 #### Good
 
 ```rust
-fn on_search_finished(&mut self, results: Vec<Order>) {
-    if self.user_cleared_search {
-        return; // the user moved on while the search ran
+fn on_profile_loaded(&mut self, profile: Profile) {
+    self.profile = profile;
+    if !self.editor_dirty {
+        self.editor_name = self.profile.name.clone();
     }
-    self.selected_order = results.first().map(|order| order.id);
 }
 ```
 
 ### RULE rust/state/restore-full-state-on-cancel (SHOULD)
 
 **Owner**: rust-quality-assistant
-**Applies when**: a cancelled or failed operation restores part of the earlier state — for example the active root is restored but its open mode, selection, or scroll position is not — or a cancelled worker publishes a partial result.
+**Applies when**: a cancelled or failed operation restores part of the earlier state — for example an order form restores its items but not its discount or currency — or a cancelled worker publishes a partial result.
 **Enforcement**: judgment — the agent compares the state saved before an operation with what cancel or failure restores, and checks that no cancelled worker sends a partial result to the receiver.
 **Trigger**: **/*.rs
-**Why**: a partial restore leaves the UI in a state the user never asked for (the old location with the new mode), and a partial result from a cancelled worker is applied as if the work had completed.
+**Why**: a partial restore leaves the model in a state the user never asked for (the old items with the new discount), and a partial result from a cancelled worker is applied as if the work had completed.
 
 #### Bad
 
 ```rust
-fn cancel_switch(&mut self) {
-    self.root = self.previous_root.clone(); // previous open mode is lost
+fn cancel_checkout(&mut self) {
+    self.items = self.previous_items.clone(); // discount and currency are lost
 }
 ```
 
 #### Good
 
 ```rust
-fn cancel_switch(&mut self) {
-    self.root = self.previous_root.clone();
-    self.open_mode = self.previous_mode;
-    self.selection = self.previous_selection;
+fn cancel_checkout(&mut self) {
+    self.items = self.previous_items.clone();
+    self.discount = self.previous_discount;
+    self.currency = self.previous_currency;
 }
 ```
 
 ### RULE rust/input/checked-arithmetic (MUST)
 
 **Owner**: rust-quality-assistant
-**Applies when**: duration, date, index, or size arithmetic on untrusted input (user query, file, network) uses unchecked operators (`+`, `-`, `*`) that can overflow, underflow, or panic.
+**Applies when**: index, size, or quantity arithmetic on untrusted input (user input, file, network) uses unchecked operators (`+`, `-`, `*`) that can overflow, underflow, or panic.
 **Enforcement**: judgment — the agent checks whether the operands can come from untrusted input and whether the arithmetic uses checked, saturating, or overflow-checked forms with an error path.
 **Trigger**: **/*.rs
-**Why**: an unchecked add or subtract on a value the user supplies panics in debug builds and wraps in release builds, silently producing a wrong duration, date, or index.
+**Why**: an unchecked add, subtract, or multiply on a value the user supplies panics in debug builds and wraps in release builds, silently producing a wrong total, index, or quantity.
 
 #### Bad
 
 ```rust
-let end = start + Duration::days(query.days);
-let index = offset - 1;
+let total = order.quantity * order.unit_price;
+let remaining = order.total - order.paid;
 ```
 
 #### Good
 
 ```rust
-let end = start
-    .checked_add_signed(Duration::days(query.days))
-    .ok_or(QueryError::OutOfRange)?;
-let index = offset.checked_sub(1).ok_or(QueryError::OutOfRange)?;
+let total = order
+    .quantity
+    .checked_mul(order.unit_price)
+    .ok_or(OrderError::Overflow)?;
+let remaining = order
+    .total
+    .checked_sub(order.paid)
+    .ok_or(OrderError::Overflow)?;
 ```
 
 ### RULE rust/input/limit-parse-size-and-nesting (MUST)
 
 **Owner**: rust-quality-assistant
-**Applies when**: untrusted input (user query, file, network) is parsed without a limit on its size, token count, or nesting depth.
+**Applies when**: untrusted input (user input, file, network) is parsed without a limit on its size, token count, or nesting depth.
 **Enforcement**: judgment — the agent checks that the parser caps input length, token count, and recursion or nesting depth, and returns an error rather than recursing or allocating without bound.
 **Trigger**: **/*.rs
 **Why**: unbounded size, token count, or nesting turns a malformed or hostile input into stack overflow, memory exhaustion, or an unresponsive process.
@@ -391,24 +395,24 @@ let index = offset.checked_sub(1).ok_or(QueryError::OutOfRange)?;
 #### Bad
 
 ```rust
-fn parse_query(input: &str) -> Result<Query, QueryError> {
+fn parse_filter(input: &str) -> Result<Filter, FilterError> {
     let tokens = tokenize(input);
-    parse_expr(&tokens, 0) // no length cap, no depth cap
+    parse_group(&tokens, 0) // no length cap, no depth cap
 }
 ```
 
 #### Good
 
 ```rust
-const MAX_QUERY_BYTES: usize = 16 * 1024;
+const MAX_FILTER_BYTES: usize = 16 * 1024;
 const MAX_DEPTH: usize = 32;
 
-fn parse_query(input: &str) -> Result<Query, QueryError> {
-    if input.len() > MAX_QUERY_BYTES {
-        return Err(QueryError::TooLarge);
+fn parse_filter(input: &str) -> Result<Filter, FilterError> {
+    if input.len() > MAX_FILTER_BYTES {
+        return Err(FilterError::TooLarge);
     }
     let tokens = tokenize(input)?;
-    parse_expr(&tokens, 0, MAX_DEPTH)
+    parse_group(&tokens, 0, MAX_DEPTH)
 }
 ```
 
@@ -423,14 +427,14 @@ fn parse_query(input: &str) -> Result<Query, QueryError> {
 #### Bad
 
 ```rust
-fn compare(a: &Value, b: &Value) -> Ordering {
+fn compare(a: &OrderKey, b: &OrderKey) -> Ordering {
     match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
-        (Value::Text(x), Value::Text(y)) => x.cmp(y),
-        // cross-type compares as text: Number(9) == Text("9"), Number(9) < Number(10),
-        // but Number(10) < Text("9") — not transitive
-        (Value::Number(x), Value::Text(t)) => x.to_string().cmp(t),
-        (Value::Text(t), Value::Number(x)) => t.cmp(&x.to_string()),
+        (OrderKey::Number(x), OrderKey::Number(y)) => x.partial_cmp(y).unwrap_or(Ordering::Equal),
+        (OrderKey::Label(x), OrderKey::Label(y)) => x.cmp(y),
+        // cross-type compares as text: Number(9) == Label("9"), Number(9) < Number(10),
+        // but Number(10) < Label("9") — not transitive
+        (OrderKey::Number(x), OrderKey::Label(t)) => x.to_string().cmp(t),
+        (OrderKey::Label(t), OrderKey::Number(x)) => t.cmp(&x.to_string()),
     }
 }
 ```
@@ -438,10 +442,10 @@ fn compare(a: &Value, b: &Value) -> Ordering {
 #### Good
 
 ```rust
-fn compare(a: &Value, b: &Value) -> Ordering {
+fn compare(a: &OrderKey, b: &OrderKey) -> Ordering {
     a.rank().cmp(&b.rank()).then_with(|| match (a, b) {
-        (Value::Number(x), Value::Number(y)) => x.total_cmp(y),
-        (Value::Text(x), Value::Text(y)) => x.cmp(y),
+        (OrderKey::Number(x), OrderKey::Number(y)) => x.total_cmp(y),
+        (OrderKey::Label(x), OrderKey::Label(y)) => x.cmp(y),
         _ => Ordering::Equal,
     })
 }
@@ -450,7 +454,7 @@ fn compare(a: &Value, b: &Value) -> Ordering {
 ### RULE rust/path/confine-resolved-path-to-root (MUST)
 
 **Owner**: rust-quality-assistant
-**Applies when**: a path derived from untrusted input (link target, URI, query) is resolved — including `..`, absolute paths, and symlinks — and used without checking that it stays inside the intended root.
+**Applies when**: a path derived from untrusted input (link target, URI, path parameter) is resolved — including `..`, absolute paths, and symlinks — and used without checking that it stays inside the intended root.
 **Enforcement**: judgment — the agent checks that a user-supplied path is resolved (canonicalized where possible) and then verified to stay inside the root, failing closed when it cannot be resolved.
 **Trigger**: **/*.rs
 **Why**: a path that is joined and used without a confinement check lets `..`, an absolute path, or a symlink escape the root and read or write a file outside it; a path that cannot be resolved must be rejected, not accepted.
@@ -491,7 +495,7 @@ fn resolve(root: &Path, target: &str) -> Result<PathBuf, PathError> {
 - **Blocking work on the UI thread** — file reads, network calls, and sleeps belong off the frame handler.
 - **In-place file overwrite** — write a sibling temp file and rename; a direct overwrite can leave the file truncated after a crash.
 - **Applying a background result without re-checking state** — re-check the user's current selection or mode before applying a completed background result.
-- **Partial state restore on cancel or failure** — restore every part of the earlier state (root, mode, selection) and never publish a partial result from a cancelled worker.
+- **Partial state restore on cancel or failure** — restore every field saved before the operation, not part of them, and never publish a partial result from a cancelled worker.
 - **Unchecked arithmetic on untrusted input** — use checked, saturating, or overflow-checked arithmetic with an error path.
 - **Unbounded parsing** — cap input size, token count, and nesting depth when parsing untrusted input.
 - **Non-total-order comparator** — a comparator must be antisymmetric, transitive, and consistent for every pair, including mixed types.

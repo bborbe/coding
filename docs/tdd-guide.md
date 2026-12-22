@@ -40,17 +40,17 @@ commit 3: refactor: extract validator    [REFACTOR — keep tests green]
 ### RULE tdd/test-can-fail-and-pass (SHOULD)
 
 **Owner**: go-test-quality-assistant
-**Applies when**: a PR adds or changes a test that cannot fail, cannot pass, or exercises a state reached before the behaviour under test — a vacuous assertion, a fixture target that does not exist, an expectation that can never match, or a wait that finishes before the behaviour under test.
-**Enforcement**: judgment — the reviewer traces each new or changed test to the behaviour it claims to prove, asks what the test would do if the behaviour were absent, and checks that the fixture data and the expectation can actually exist and match.
+**Applies when**: a PR adds or changes a test that cannot fail, cannot pass, or exercises a state reached before the behaviour under test — a vacuous assertion, a fixture target that does not exist, an expectation that can never match, a wait that finishes before the behaviour under test (including a wait whose predicate is already true when it starts), or a shell test that passes on both outcomes.
+**Enforcement**: judgment — the reviewer traces each new or changed test to the behaviour it claims to prove, asks what the test would do if the behaviour were absent, checks that the fixture data and the expectation can actually exist and match, and checks that a shell test exits non-zero on the failure path.
 **Trigger**: **/*_test.go, **/*.go, **/*.rs, **/tests/**/*.rs, **/*_test.py, **/test_*.py, **/tests/**/*.py, **/*.sh, **/tests/**/*.sh
 **Why**: A test that cannot fail proves nothing and a test that cannot pass hides the defect behind a permanent red or a skipped path; both read as coverage while leaving the behaviour unproven. A new or changed test must be able to fail without the change and pass with it.
 
 Check the four shapes:
 
-- **vacuous assertion** — no assertion on the behaviour, or an assertion that is true whatever the code does (`assert!(true)`, a count over an empty list)
+- **vacuous assertion** — no assertion on the behaviour, an assertion that is true whatever the code does (`assert!(true)`, a count over an empty list), or a shell check that succeeds on both outcomes (`|| true`, or asserting only that something is absent)
 - **fixture target that does not exist** — the fixture does not contain the record, file, or note the test queries or links to, so both sides compare misses
 - **expectation that can never match** — the actual value and the expected value can never be equal (wrong sort order, different case, an unset field)
-- **wait that finishes before the behaviour under test** — the test waits for an earlier state (indexing complete, setup done) and only then exercises the path the change introduced, so the new branch never runs
+- **wait that finishes before the behaviour under test** — the test waits for an earlier state (indexing complete, setup done) and only then exercises the path the change introduced, so the new branch never runs; the same defect when the wait predicate is already true when it starts (the event it waits for has not fired yet), so the wait returns immediately
 
 #### Bad
 

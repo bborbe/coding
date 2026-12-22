@@ -95,6 +95,38 @@ A change that generates or renders an artifact carries one observed output in th
 - [ ] make test passes
 ```
 
+### RULE git-workflow/observed-test-run-in-pr-body (MUST)
+
+**Owner**: agent-auditor
+**Applies when**: a PR adds or changes tests and its body does not name an observed run of those tests, including suites the required checks skip.
+**Enforcement**: judgment — the reviewer fails a PR whose body carries no observed run of the tests it adds or changes, and no explicit statement that a skipped suite was not run.
+**Trigger**: @commits
+**Why**: green required checks say nothing about a suite they skip (desktop, GUI, benchmark, shell). Naming the observed run of the tests a PR adds or changes is the evidence that they actually ran and passed — and it is the first thing a maintainer reads.
+
+Name the command and the result for every test file the PR adds or changes. If a suite was not run, say so in the body.
+
+#### Bad
+
+```
+## Summary
+- Adds the order switch test and the desktop check.
+
+## Test plan
+- [ ] make test passes
+```
+
+#### Good
+
+```
+## Summary
+- Adds the order switch test and the desktop check.
+
+## Observed output
+- `cargo test --test order_switch` — 4 passed; 0 failed.
+- `python3 tests/order_loading_checks.py` — 18 passed (desktop suite, not in required checks).
+- `tests/widget-launch.sh` — exit 0, prints `widget installed`.
+```
+
 ### RULE git-workflow/pr-scope-statement-enumerates-surfaces (SHOULD)
 
 **Owner**: agent-auditor

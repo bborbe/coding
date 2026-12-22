@@ -233,6 +233,19 @@
     ]
   },
   {
+    "anchor": "git-workflow/observed-test-run-in-pr-body",
+    "applies_when": "a PR adds or changes tests and its body does not name an observed run of those tests, including suites the required checks skip.",
+    "doc_path": "docs/git-workflow.md",
+    "enforcement": "judgment — the reviewer fails a PR whose body carries no observed run of the tests it adds or changes, and no explicit statement that a skipped suite was not run.",
+    "enforcement_type": "judgment",
+    "id": "git-workflow/observed-test-run-in-pr-body",
+    "level": "MUST",
+    "owner": "agent-auditor",
+    "trigger": [
+      "@commits"
+    ]
+  },
+  {
     "anchor": "git-workflow/pr-scope-statement-enumerates-surfaces",
     "applies_when": "a PR's scope statement (Summary / \"What\" / \"How\") does not enumerate the surfaces the change touches — files, callers, consumers, configs, platforms — or states its scope in a count or category form (\"the last five readers\", \"all three values\") instead of naming the surfaces individually.",
     "doc_path": "docs/git-workflow.md",
@@ -2439,6 +2452,32 @@
     ]
   },
   {
+    "anchor": "rust/input/checked-arithmetic",
+    "applies_when": "duration, date, index, or size arithmetic on untrusted input (user query, file, network) uses unchecked operators (`+`, `-`, `*`) that can overflow, underflow, or panic.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent checks whether the operands can come from untrusted input and whether the arithmetic uses checked, saturating, or overflow-checked forms with an error path.",
+    "enforcement_type": "judgment",
+    "id": "rust/input/checked-arithmetic",
+    "level": "MUST",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/input/limit-parse-size-and-nesting",
+    "applies_when": "untrusted input (user query, file, network) is parsed without a limit on its size, token count, or nesting depth.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent checks that the parser caps input length, token count, and recursion or nesting depth, and returns an error rather than recursing or allocating without bound.",
+    "enforcement_type": "judgment",
+    "id": "rust/input/limit-parse-size-and-nesting",
+    "level": "MUST",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
     "anchor": "rust/lint/no-blanket-allow",
     "applies_when": "a crate-level or item-level attribute is `allow(warnings)` or `allow(clippy::all)` (including variants with additional lints, e.g. `#[allow(warnings, dead_code)]`).",
     "doc_path": "docs/rust-quality-guide.md",
@@ -2452,13 +2491,39 @@
     ]
   },
   {
-    "anchor": "rust/ownership/borrow-not-clone",
-    "applies_when": "a function clones a `String`, `Vec`, or other owned value only to pass it to a callee that reads it, or takes `&String` / `&Vec<T>` / `&PathBuf` where `&str` / `&[T]` / `&Path` would do.",
+    "anchor": "rust/ordering/total-order-comparator",
+    "applies_when": "a sort comparator (or `Ord` / `PartialOrd` implementation) can return inconsistent results across mixed types or values — for example a comparator that depends on which value comes first, so the ordering is not a total order.",
     "doc_path": "docs/rust-quality-guide.md",
-    "enforcement": "judgment — the agent checks whether the clone is needed for ownership transfer or whether a borrow or slice satisfies the callee, and whether the parameter type is the borrow form.",
+    "enforcement": "judgment — the agent checks that the comparator is antisymmetric, transitive, and consistent for every pair of inputs, including mixed types and equal values; a comparator that depends on the input order is not a total order.",
+    "enforcement_type": "judgment",
+    "id": "rust/ordering/total-order-comparator",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/ownership/borrow-not-clone",
+    "applies_when": "a function clones a `String`, `Vec`, or other owned value only to pass it to a callee that reads it, copies a large shared value (a big buffer, collection, or document) instead of borrowing it or sharing it behind an `Arc`, or takes `&String` / `&Vec<T>` / `&PathBuf` where `&str` / `&[T]` / `&Path` would do.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent checks whether the clone is needed for ownership transfer or whether a borrow or slice satisfies the callee, whether a large shared value is copied rather than borrowed or shared behind `Arc`, and whether the parameter type is the borrow form.",
     "enforcement_type": "judgment",
     "id": "rust/ownership/borrow-not-clone",
     "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/path/confine-resolved-path-to-root",
+    "applies_when": "a path derived from untrusted input (link target, URI, query) is resolved — including `..`, absolute paths, and symlinks — and used without checking that it stays inside the intended root.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent checks that a user-supplied path is resolved (canonicalized where possible) and then verified to stay inside the root, failing closed when it cannot be resolved.",
+    "enforcement_type": "judgment",
+    "id": "rust/path/confine-resolved-path-to-root",
+    "level": "MUST",
     "owner": "rust-quality-assistant",
     "trigger": [
       "**/*.rs"
@@ -2497,6 +2562,32 @@
     "enforcement": "`rules/rust/check-exit-status.yml` (mechanical first-pass flags `$CMD.status()?;` and `let _ = $CMD.status()?;` statements).",
     "enforcement_type": "mechanical",
     "id": "rust/process/check-exit-status",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/state/recheck-state-on-background-result",
+    "applies_when": "a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open document, active tab, or current mode.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent traces where a background result is received and flags an unconditional apply when the user could have changed the relevant state while the work ran; the apply must re-check the current state and discard or redirect a result that no longer matches.",
+    "enforcement_type": "judgment",
+    "id": "rust/state/recheck-state-on-background-result",
+    "level": "SHOULD",
+    "owner": "rust-quality-assistant",
+    "trigger": [
+      "**/*.rs"
+    ]
+  },
+  {
+    "anchor": "rust/state/restore-full-state-on-cancel",
+    "applies_when": "a cancelled or failed operation restores part of the earlier state — for example the active root is restored but its open mode, selection, or scroll position is not — or a cancelled worker publishes a partial result.",
+    "doc_path": "docs/rust-quality-guide.md",
+    "enforcement": "judgment — the agent compares the state saved before an operation with what cancel or failure restores, and checks that no cancelled worker sends a partial result to the receiver.",
+    "enforcement_type": "judgment",
+    "id": "rust/state/restore-full-state-on-cancel",
     "level": "SHOULD",
     "owner": "rust-quality-assistant",
     "trigger": [
@@ -2617,6 +2708,27 @@
     "trigger": [
       "**/*_test.go",
       "**/*.go"
+    ]
+  },
+  {
+    "anchor": "tdd/test-can-fail-and-pass",
+    "applies_when": "a PR adds or changes a test that cannot fail, cannot pass, or exercises a state reached before the behaviour under test — a vacuous assertion, a fixture target that does not exist, an expectation that can never match, or a wait that finishes before the behaviour under test.",
+    "doc_path": "docs/tdd-guide.md",
+    "enforcement": "judgment — the reviewer traces each new or changed test to the behaviour it claims to prove, asks what the test would do if the behaviour were absent, and checks that the fixture data and the expectation can actually exist and match.",
+    "enforcement_type": "judgment",
+    "id": "tdd/test-can-fail-and-pass",
+    "level": "SHOULD",
+    "owner": "go-test-quality-assistant",
+    "trigger": [
+      "**/*_test.go",
+      "**/*.go",
+      "**/*.rs",
+      "**/tests/**/*.rs",
+      "**/*_test.py",
+      "**/test_*.py",
+      "**/tests/**/*.py",
+      "**/*.sh",
+      "**/tests/**/*.sh"
     ]
   },
   {

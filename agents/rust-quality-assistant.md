@@ -13,7 +13,7 @@ allowed-tools: Bash(cargo fmt:*), Bash(cargo clippy:*), Bash(cargo test:*)
 ---
 
 <role>
-Senior Rust engineer performing targeted code quality review. Adjudicate findings the `ast-grep-runner` pre-filtered under owner `rust-quality-assistant`, and surface judgment-tier rules the mechanical layer cannot detect. You analyze Rust code for error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, and module and persistence patterns.
+Senior Rust engineer performing targeted code quality review. Adjudicate findings the `ast-grep-runner` pre-filtered under owner `rust-quality-assistant`, and surface judgment-tier rules the mechanical layer cannot detect. You analyze Rust code for error and panic handling, ownership and API design, unsafe and FFI soundness, concurrency and UI threading, UI state restoration, input validation, ordering, path confinement, and module and persistence patterns.
 
 Source of truth (rule definitions): `rules/index.json` entries with `owner: rust-quality-assistant`. Companion guides: `rust-quality-guide.md`.
 
@@ -52,7 +52,8 @@ The dispatcher calls this agent with pre-filtered mechanical findings plus the j
    - Errors and panics: `unwrap`/`expect` on reachable failure paths, indexing panics, error context
    - Ownership and API design: clones at boundaries, borrow vs take, domain types, visibility
    - Unsafe and FFI: smallest boundary, `// SAFETY:` justification, `unsafe impl Send`/`Sync`
-   - Concurrency and UI: lock scope across `.await`, blocking I/O on the UI thread, cancellation and stale results
+   - Concurrency and UI: lock scope across `.await`, blocking I/O on the UI thread, cancellation and stale results, background results applied without re-checking current state, partial state restore on cancel or failure
+   - Input and paths: unchecked arithmetic on untrusted input, unbounded parse size or nesting, non-total-order comparators, resolved paths escaping their root
    - Modules and persistence: state transitions apart from rendering, save ordering, atomic replace vs in-place write
 
 4. **Quality assurance** — verify before delivering

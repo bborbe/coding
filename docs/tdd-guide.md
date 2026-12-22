@@ -37,6 +37,76 @@ commit 2: feat: implement login          [GREEN — minimal code to pass]
 commit 3: refactor: extract validator    [REFACTOR — keep tests green]
 ```
 
+### RULE tdd/test-can-fail-and-pass (SHOULD)
+
+**Owner**: go-test-quality-assistant
+**Applies when**: a PR adds or changes a test that cannot fail, cannot pass, or exercises a state reached before the behaviour under test — a vacuous assertion, a fixture target that does not exist, an expectation that can never match, or a wait that finishes before the behaviour under test.
+**Enforcement**: judgment — the reviewer traces each new or changed test to the behaviour it claims to prove, asks what the test would do if the behaviour were absent, and checks that the fixture data and the expectation can actually exist and match.
+**Trigger**: **/*_test.go, **/*.go, **/*.rs, **/tests/**/*.rs, **/*_test.py, **/test_*.py, **/tests/**/*.py, **/*.sh, **/tests/**/*.sh
+**Why**: A test that cannot fail proves nothing and a test that cannot pass hides the defect behind a permanent red or a skipped path; both read as coverage while leaving the behaviour unproven. A new or changed test must be able to fail without the change and pass with it.
+
+Check the four shapes:
+
+- **vacuous assertion** — no assertion on the behaviour, or an assertion that is true whatever the code does (`assert!(true)`, a count over an empty list)
+- **fixture target that does not exist** — the fixture does not contain the record, file, or note the test queries or links to, so both sides compare misses
+- **expectation that can never match** — the actual value and the expected value can never be equal (wrong sort order, different case, an unset field)
+- **wait that finishes before the behaviour under test** — the test waits for an earlier state (indexing complete, setup done) and only then exercises the path the change introduced, so the new branch never runs
+
+#### Bad
+
+```python
+def test_order_names_sorted(orders):
+    names = sorted(order.name for order in orders)
+    assert names == ["Zoe", "Ada", "Mia"]  # sorted actual vs unsorted expectation — can never match
+
+def test_missing_fixture(order_repo):
+    # fixture has no Order with id 999, so both sides are misses
+    assert order_repo.find(999) == order_repo.find(998)
+```
+
+```rust
+#[test]
+fn opening_order_while_loading() {
+    wait_until_loading_finished(); // behaviour under test only runs while loading
+    open_order("order");
+    assert!(app.order_is_open());
+}
+```
+
+```sh
+# passes whether or not a widget was installed
+grep -q "widget" "$output" || true
+```
+
+#### Good
+
+```python
+def test_order_names_sorted(orders):
+    names = sorted(order.name for order in orders)
+    assert names == ["Ada", "Mia", "Zoe"]
+
+def test_missing_fixture(order_repo):
+    order = order_repo.find(999)
+    assert order is None
+```
+
+```rust
+#[test]
+fn opening_order_while_loading() {
+    open_order("order");
+    assert!(app.order_is_open());
+    wait_until_loading_finished();
+    assert!(app.order_is_open());
+}
+```
+
+```sh
+if ! grep -q "widget" "$output"; then
+    echo "widget was not installed"
+    exit 1
+fi
+```
+
 ## ➕ Step 2: Add Test for New Functionality
 
 1. **Understand the new feature or behavior.**

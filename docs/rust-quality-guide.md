@@ -305,7 +305,7 @@ fn save_document(path: &Path, doc: &Document) -> Result<(), SaveError> {
 ### RULE rust/state/recheck-state-on-background-result (SHOULD)
 
 **Owner**: rust-quality-assistant
-**Applies when**: a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open item, or current mode — including a completion or fallback handler that reopens or restores an item the user closed or replaced while the work ran.
+**Applies when**: a background worker, task, or thread completes and its result is applied to the UI or model without re-checking the user's current state — the active selection, open item, or current mode — including a completion or fallback handler that reopens or restores an item the user closed or replaced while the work ran, or an operation enabled before background work completes that reads state the background work has not yet populated.
 **Enforcement**: judgment — the agent traces where a background result is received, including the fallback branch taken when the work finishes, and flags an unconditional apply when the user could have changed the relevant state while the work ran; the apply must re-check the current state and discard or redirect a result that no longer matches.
 **Trigger**: **/*.rs
 **Why**: background work runs while the user keeps interacting; applying a completed result without re-checking what the user is doing now overwrites a newer selection, discards unsaved edits, or moves focus the user already left.
@@ -333,7 +333,7 @@ fn on_profile_loaded(&mut self, profile: Profile) {
 ### RULE rust/state/restore-full-state-on-cancel (SHOULD)
 
 **Owner**: rust-quality-assistant
-**Applies when**: a cancelled or failed operation restores part of the earlier state — for example an order form restores its items but not its discount or currency, or a mode or flag captured before the operation is not restored — or a cancelled worker publishes a partial result.
+**Applies when**: a cancelled or failed operation restores part of the earlier state — for example an order form restores its items but not its discount or currency, or a boolean mode flag captured before the operation is not restored on the error or cancel branch — or a cancelled worker publishes a partial result.
 **Enforcement**: judgment — the agent compares every field saved before an operation (including a mode or flag captured by the caller) with what cancel or failure restores, and checks that no cancelled worker sends a partial result to the receiver.
 **Trigger**: **/*.rs
 **Why**: a partial restore leaves the model in a state the user never asked for (the old items with the new discount), and a partial result from a cancelled worker is applied as if the work had completed.

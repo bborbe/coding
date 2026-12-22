@@ -161,7 +161,7 @@ make lint
 - Exits non-zero if any unignored vulnerability remains
 
 **Variables**:
-- `GOVULNCHECK_VERSION` — pinned in `tools.env` (canonical: `~/Documents/workspaces/coding/templates/tools.env`)
+- `GOVULNCHECK_VERSION` — pinned in `tools.env` (canonical: `~/code/coding/templates/tools.env`)
 - `VULNCHECK_IGNORE` — space-separated OSV IDs to allowlist (default in `templates/Makefile.{library,service}`)
 
 **Adding a new allowlisted OSV** (per-project):

@@ -2,7 +2,7 @@
 
 The canonical container packaging for Go services and binaries in this ecosystem. One multi-stage shape, two runtime choices, and a shared `Makefile.docker` build block — so every image is built, tagged, mirrored, and deployed the same way.
 
-Reference implementation: `~/Documents/workspaces/go-skeleton/` (Dockerfile + Makefile.docker + main.go). Deployed instances: `trading/frontend/gateway`, `github-releaser-agent`, `k8s-secret-syncer`.
+Reference implementation: `~/code/go-skeleton/` (Dockerfile + Makefile.docker + main.go). Deployed instances: `trading/frontend/gateway`, `github-releaser-agent`, `k8s-secret-syncer`.
 
 ## Canonical shape
 

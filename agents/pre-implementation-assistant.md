@@ -24,7 +24,7 @@ When invoked with a task description:
 
 **Multi-Source Discovery**: Search across:
 - Coding guidelines (`~/.claude/plugins/marketplaces/coding/docs/`)
-- Obsidian knowledge base (`~/Documents/Obsidian/`)
+- Obsidian knowledge base (`~/vaults/`)
 - Project-specific docs (`<workspace>/docs/`)
 
 **Education-first**: Don't just link guides - explain the "why" so developers understand the value.
@@ -198,7 +198,7 @@ No specific guides found for: "[task description]"
 1. ☐ Review general architecture patterns
 2. ☐ Check for related guides manually:
    - Coding guidelines: `~/.claude/plugins/marketplaces/coding/docs/`
-   - Obsidian: `~/Documents/Obsidian/50 Knowledge Base/`
+   - Obsidian: `~/vaults/private-personal/50 Knowledge Base/`
    - Project docs: `<workspace>/docs/`
 3. ☐ Run `/code-review` after implementation
 

@@ -11,7 +11,7 @@ Audit a coding guide file before publishing or as part of guide maintenance:
 ```bash
 /coding:audit-guide go-testing-guide.md
 /coding:audit-guide docs/go-kubernetes-crd-controller-guide.md
-/coding:audit-guide ~/Documents/workspaces/coding/docs/go-factory-pattern.md
+/coding:audit-guide ~/code/coding/docs/go-factory-pattern.md
 ```
 
 ## Your Task

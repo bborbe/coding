@@ -774,28 +774,28 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 ### Feature branch with CHANGELOG.md
 ```bash
 # On branch feature/add-metrics
-/commit ~/Documents/workspaces/metrics
+/commit ~/code/metrics
 ```
 Result: Adds changes to `## Unreleased` section, commits with "add metric configuration API", pushes. No tag created.
 
 ### Master branch with Unreleased section
 ```bash
 # On master, after merging feature branches
-/commit ~/Documents/workspaces/metrics
+/commit ~/code/metrics
 ```
 Result: Converts `## Unreleased` to `## v0.3.4`, commits with "release v0.3.4", creates tag v0.3.4, pushes both.
 
 ### Master branch with `.maintainer.yaml: release.autoRelease: true`
 ```bash
 # On master, .maintainer.yaml opts into bot release
-/commit ~/Documents/workspaces/vault-cli
+/commit ~/code/vault-cli
 ```
 Result: Adds changes under `## Unreleased`, commits with descriptive message, pushes. **No tag created** — `github-releaser-agent` watcher picks up the `## Unreleased` block within ~10 min and tags `vX.Y.Z` autonomously. See [[GitHub Auto-Release Guide]].
 
 ### Master branch without Unreleased (legacy)
 ```bash
 # On master, direct changes without Unreleased workflow
-/commit ~/Documents/workspaces/metrics
+/commit ~/code/metrics
 ```
 Result: Creates new version section `## v0.3.4`, commits with descriptive message, creates tag v0.3.4, pushes both.
 
@@ -808,7 +808,7 @@ Result: Analyzes changes, commits with descriptive message, pushes (no tag creat
 ### Pipeline-only change (prompts/specs/scenarios)
 ```bash
 # Added or updated a dark-factory prompt
-/commit ~/Documents/workspaces/dark-factory
+/commit ~/code/dark-factory
 ```
 Result: Detects all files in prompts/specs/scenarios only, commits with "add prompt for feature X", pushes. No CHANGELOG update, no version bump, no tag.
 

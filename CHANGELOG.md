@@ -10,7 +10,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 
 ## Unreleased
 
-- fix: commands, agents, docs, rules and scenarios name the new `~/code` and `~/vaults` folders
+- fix: commands, agents, docs, rules and scenarios name the new code and vault folders
 
 ## v0.74.0
 

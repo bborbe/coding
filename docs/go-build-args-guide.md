@@ -2,7 +2,7 @@
 
 Three build-time values — **git version, git commit, build date** — are injected into every Go service so the runtime can report exactly which source was compiled, which commit it came from, and when. They surface in startup logs and as OCI image labels.
 
-This guide defines the canonical layout. Reference implementation: `~/code/go-skeleton/` (Makefile.docker, Dockerfile, main.go).
+This guide defines the canonical layout. Reference implementation: `$HOME/code/go-skeleton/` (Makefile.docker, Dockerfile, main.go).
 
 ## Why these three
 
@@ -217,6 +217,6 @@ For every Go service with a `Dockerfile`:
 
 ## Reference
 
-- Template repo: `~/code/go-skeleton/` — Makefile.docker, Dockerfile, main.go, argument struct
+- Template repo: `$HOME/code/go-skeleton/` — Makefile.docker, Dockerfile, main.go, argument struct
 - OCI image spec: <https://github.com/opencontainers/image-spec/blob/main/annotations.md> — canonical keys for `org.opencontainers.image.*` labels
 - Related: [go-makefile-commands.md](go-makefile-commands.md)

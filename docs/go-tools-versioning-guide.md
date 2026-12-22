@@ -93,7 +93,7 @@ GOVULNCHECK_VERSION        ?= v1.3.0
 OSV_SCANNER_VERSION        ?= v2.6.0
 ```
 
-Every repo keeps its `tools.env` in sync with `~/code/coding/templates/tools.env` (the canonical version). When upgrading a tool, update the canonical file and propagate to all repos.
+Every repo keeps its `tools.env` in sync with `templates/tools.env` (the canonical version). When upgrading a tool, update the canonical file and propagate to all repos.
 
 **Don't downgrade during migration.** When a repo's existing tool version is **newer** than the canonical (e.g. project pinned `golangci-lint@v2.12.1` but canonical is `v2.11.4`), **keep the newer version** in the repo's `tools.env`. Newer linters often introduce checks that older ones miss (e.g. `golangci-lint@v2.11.4` triggers gosec `G120` "form body parsing without MaxBytesReader" that `v2.12.1` does not). Downgrading during a tools.go migration silently introduces regressions in already-clean code. Bump the canonical file forward instead.
 
@@ -312,7 +312,7 @@ This is preferred over disabling vulncheck or pinning govulncheck — the discri
 
 For each repo:
 
-1. **Sync `tools.env`** from `~/code/coding/templates/tools.env`
+1. **Sync `tools.env`** from `templates/tools.env`
 2. **Update `Makefile`** — every `go run -mod=mod pkg` becomes `go run pkg@$(VERSION)`. Add `include tools.env` at the top.
 3. **Update `//go:generate` directives** — replace `go run -mod=mod github.com/maxbrunsfeld/counterfeiter/v6 -generate` with `go run github.com/maxbrunsfeld/counterfeiter/v6@v6.12.2 -generate`
 4. **Delete `tools.go`**
@@ -341,7 +341,7 @@ For each repo:
 8. **Run `make precommit`** to verify everything passes
 9. **Commit + release** — the diff should show `go.mod` shrinking from 400+ lines to under 30 (libraries) or 100-150 (services)
 
-The `updater` tool detects migration via `tools.go` absence and automatically removes the four obsolete replaces (`cellbuf`, `go-header`, `go-diskfs`, `ginkgolinter/types`) on the next `updater all` run. See `~/code/updater/src/updater/gomod_excludes.py` (`TOOLS_GO_OBSOLETE_REPLACES`).
+The `updater` tool detects migration via `tools.go` absence and automatically removes the four obsolete replaces (`cellbuf`, `go-header`, `go-diskfs`, `ginkgolinter/types`) on the next `updater all` run. See `$HOME/code/updater/src/updater/gomod_excludes.py` (`TOOLS_GO_OBSOLETE_REPLACES`).
 
 ## Migration Order Across Libraries
 
@@ -483,6 +483,6 @@ After all libraries migrate, downstream services (code-reviewer, etc.) get a cle
 
 ## References
 
-- Canonical templates: `~/code/coding/templates/{tools.env,Makefile.library,Makefile.service}`
-- Updater logic: `~/code/updater/src/updater/gomod_excludes.py`
+- Canonical templates: `templates/{tools.env,Makefile.library,Makefile.service}`
+- Updater logic: `$HOME/code/updater/src/updater/gomod_excludes.py`
 - Pilot example: `bborbe/errors v1.5.11` (commit "release v1.5.11")

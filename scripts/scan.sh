@@ -11,8 +11,8 @@
 #
 # Usage:
 #   scripts/scan.sh <target-dir> [ast-grep flags...]
-#   scripts/scan.sh ~/code/run
-#   scripts/scan.sh ~/code/run --json=stream
+#   scripts/scan.sh "$HOME/code/run"
+#   scripts/scan.sh "$HOME/code/run" --json=stream
 #
 # Requires: ast-grep on PATH.
 

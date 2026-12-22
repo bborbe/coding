@@ -17,7 +17,7 @@ Validates that the Step 4.0 preflight block in `commands/pr-review.md` and `comm
 - [ ] `PATH=$PATH_MASKED command -v ast-grep; echo "exit=$?"` prints `exit=1`
 - [ ] `PATH=$PATH_MASKED command -v sg; echo "exit=$?"` prints `exit=1`
 - [ ] Extract the Step 4.0 bash block verbatim from `commands/pr-review.md` and `commands/code-review.md` (search for `#### 4.0:` and pick the fenced `bash` block beneath it). Keep them as `$PRREVIEW_STEP40` and `$CODEREVIEW_STEP40` shell variables. **Fragility note**: the extraction relies on the literal section header `#### 4.0:`. If a future refactor renames or renumbers the heading, the extraction silently picks up the wrong block; bump this scenario's brittleness by re-anchoring on the new heading text.
-- [ ] Locate `scripts/ast-grep-runner.sh` in the coding plugin root (resolve via `${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh`, falling back to `$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh`). Keep path as `$RUNNER`.
+- [ ] Locate `scripts/ast-grep-runner.sh` in the coding plugin root (resolve via `${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh`, falling back to `$HOME/code/coding/scripts/ast-grep-runner.sh`). Keep path as `$RUNNER`.
 
 ## Action
 

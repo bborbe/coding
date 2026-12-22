@@ -48,14 +48,14 @@ Validates that the ast-grep mechanical funnel against a 100-file synthetic PR wi
   ```
 - [ ] `git ls-files '*.go' | wc -l` returns exactly `100`
 - [ ] `ast-grep --version` resolves on host
-- [ ] Runner is available: resolve path via `${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh`, falling back to `$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh`
+- [ ] Runner is available: resolve path via `${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh`, falling back to `$HOME/code/coding/scripts/ast-grep-runner.sh`
 
 ## Action
 
 - [ ] Run `scripts/ast-grep-runner.sh "$WORK"` (full scan — all 100 files):
   ```bash
   RUNNER="${CLAUDE_PLUGIN_ROOT:-$HOME/.claude/plugins/marketplaces/coding}/scripts/ast-grep-runner.sh"
-  [ -x "$RUNNER" ] || RUNNER="$HOME/Documents/workspaces/coding/scripts/ast-grep-runner.sh"
+  [ -x "$RUNNER" ] || RUNNER="$HOME/code/coding/scripts/ast-grep-runner.sh"
   start=$(date +%s%N); "$RUNNER" "$WORK" > /tmp/scen003-full.json; end=$(date +%s%N)
   echo "full wall_ms=$(( (end - start) / 1000000 ))"
   ```

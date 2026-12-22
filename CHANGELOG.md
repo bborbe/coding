@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix: commands, agents, docs, rules and scenarios name the new code and vault folders
+
 ## v0.74.0
 
 - feat(rules): **the rule base gains mechanical Rust ast-grep detectors with passing tests.** `rules/rust/` adds five ast-grep YAML rules — `preserve-native-path.yml` (`rust/path/preserve-native-path`, path rebuilt from `to_string_lossy()`), `check-exit-status.yml` (`rust/process/check-exit-status`, discarded `ExitStatus` from `.status()?;`), `no-blanket-allow.yml` (`rust/lint/no-blanket-allow`, `allow(warnings)` / `allow(clippy::all)`), `no-blocking-io-in-frame.yml` (`rust/ui/no-blocking-io-in-frame`, `std::thread::sleep` / `std::fs::read` / `std::fs::read_to_string` in an `eframe::App` frame handler outside `std::thread::spawn`), and `atomic-replace-save.yml` (`rust/persistence/atomic-replace-save`, direct `std::fs::write` / `File::create` in save-caller files not followed by a temp-file rename) — each with a `rule-tests/*-test.yml` carrying valid and invalid cases plus its snapshot; `docs/rust-quality-guide.md` gains the three new `### RULE` blocks and the two existing blocks' `Enforcement:` lines cite their YAMLs; `rules/index.json` is rebuilt (210 rules, 84 mechanical YAMLs); `scripts/testdata/rust-scan/` fixtures are asserted by `make check-rust-scan-fixtures` (in `precommit`): `scripts/scan.sh` reports all five rule ids on `bad.rs` / `vault.rs` and zero findings on `good.rs` / `good/vault.rs`. Change set: `rules/rust/`, `rule-tests/*-test.yml`, `rule-tests/__snapshots__/rust/`, `docs/rust-quality-guide.md`, `rules/index.json`, `scripts/testdata/rust-scan/`, `scripts/check-rust-scan-fixtures.sh`, `Makefile`, `CHANGELOG.md`.

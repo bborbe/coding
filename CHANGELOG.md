@@ -8,7 +8,7 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
-## Unreleased
+## v0.75.0
 
 - feat(rules): add `tdd/test-can-fail-and-pass` to `docs/tdd-guide.md` — a new or changed test must be able to fail and able to pass, covering vacuous assertions, missing fixture targets, impossible expectations, and waits that finish before the behaviour under test; Trigger covers Go, Rust, Python and shell test files.
 - feat(rules): add `git-workflow/observed-test-run-in-pr-body` to `docs/git-workflow.md` — a PR that adds or changes tests must name an observed run of those tests, including suites the required checks skip.

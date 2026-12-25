@@ -59,14 +59,20 @@ spec:
         app.kubernetes.io/version: "__TAG__"
     spec:
       restartPolicy: Never
-      # The mint image lives on a private registry, so the kubelet needs a
+      # The mint image lives on the nuke registry, so the kubelet needs a
       # credential for it. Without this the pod sits in ImagePullBackOff with
       # `no basic auth credentials` — the same failure an expired clone token
       # produces, which is what makes it easy to misread as a broken image. A
       # public repository never pulls this image, so an unused entry costs a
       # kubelet warning at most.
+      #
+      # `docker` is the cluster's reflected imagePullSecret — present in every
+      # namespace and carrying the nuke-registry credential — so it resolves on
+      # every cluster. `buildkit-push-nuke` exists only on sun and does NOT
+      # exist in the build namespaces of nukedev or nukeprod, which is why a
+      # Job rendered with it could never pull the mint image there.
       imagePullSecrets:
-        - name: buildkit-push-nuke
+        - name: docker
       initContainers:
         # Mints a GitHub App installation token for THIS pod. A render-time mint
         # would write one token into a shared Secret and that token lives one
@@ -83,7 +89,7 @@ spec:
         # serves every repo. The token is redirected straight into a file: it
         # must never reach the container log.
         - name: mint-token
-          image: docker.prod.nuke.benjamin-borbe.de:443/scripts-mint-iat@sha256:cdda1554dcc203b408fe4f9a734c07204ee0a0971b3dc062c599c98b63388e81
+          image: docker.prod.nuke.benjamin-borbe.de:443/scripts-mint-iat@sha256:0478f9d8f996d35bd7ac24c2f0c765177ea0121849d676e52207defbf7e046d6
           command: ["/bin/sh", "-c"]
           args:
             - |

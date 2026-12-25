@@ -29,13 +29,14 @@ DOCKERFILE="${DOCKERFILE:-Dockerfile}"
 # creates it nor requires it. Its absence is a supported state: the template's
 # secret volume is `optional: true`, so a public repository builds anonymously.
 GIT_SECRET_DEFAULT=git-app
-MINT_IMAGE_DEFAULT=docker.prod.nuke.benjamin-borbe.de:443/scripts-mint-iat@sha256:cdda1554dcc203b408fe4f9a734c07204ee0a0971b3dc062c599c98b63388e81
-# The mint image is served by the nuke registry while this repo pushes to
-# docker.io (`__PUSH_SECRET__` = `docker`), so the pod needs a pull credential
-# for it that is NOT the push secret. The template hardcodes this name; the
-# override exists so a repo that pushes to the nuke registry itself can point it
-# at its own push secret.
-MINT_PULL_SECRET_DEFAULT=buildkit-push-nuke
+MINT_IMAGE_DEFAULT=docker.prod.nuke.benjamin-borbe.de:443/scripts-mint-iat@sha256:0478f9d8f996d35bd7ac24c2f0c765177ea0121849d676e52207defbf7e046d6
+# The mint image is served by the nuke registry, so the pod needs a pull
+# credential for it. `docker` is the cluster's reflected imagePullSecret and
+# exists in every namespace, including nukedev/nukeprod `build`; the old
+# `buildkit-push-nuke` name exists only on sun, so a Job rendered with it could
+# never pull the mint image on nukedev or nukeprod. The template hardcodes this
+# name; the override exists for a cluster whose pull credential differs.
+MINT_PULL_SECRET_DEFAULT=docker
 GIT_SECRET="${GIT_SECRET:-${GIT_SECRET_DEFAULT}}"
 MINT_IMAGE="${MINT_IMAGE:-${MINT_IMAGE_DEFAULT}}"
 MINT_PULL_SECRET="${MINT_PULL_SECRET:-${MINT_PULL_SECRET_DEFAULT}}"

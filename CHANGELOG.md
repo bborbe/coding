@@ -8,6 +8,10 @@ Please choose versions by [Semantic Versioning](http://semver.org/).
 * MINOR version when you add functionality in a backwards-compatible manner, and
 * PATCH version when you make backwards-compatible bug fixes.
 
+## Unreleased
+
+- fix(build-template): pin the resolvable `scripts-mint-iat` digest (`sha256:0478f9d8…`) and pull it with the reflected `docker` secret instead of the missing `buildkit-push-nuke`, so a mint-token build Job starts on nukedev and nukeprod instead of `Init:ErrImagePull`
+
 ## v0.75.0
 
 - feat(rules): add `tdd/test-can-fail-and-pass` to `docs/tdd-guide.md` — a new or changed test must be able to fail and able to pass, covering vacuous assertions, missing fixture targets, impossible expectations, and waits that finish before the behaviour under test; Trigger covers Go, Rust, Python and shell test files.
